@@ -1,9 +1,12 @@
 # Dev and QA images for the site. Everything (install, dev server, build, QA) runs in these
 # containers; nothing needs Node or pnpm on the Mac.
 
-# Install, dev server and build.
+# Install, dev server and build. git and CA certificates: sites install the kit from GitHub.
 FROM node:26-bookworm-slim AS dev
-RUN npm install -g pnpm@12.18.0
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && npm install -g pnpm@12.18.0
 USER node
 WORKDIR /app
 
