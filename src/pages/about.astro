@@ -1,0 +1,32 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHeader from "../components/PageHeader.astro";
+
+const title = "About";
+const description =
+  "Who we are, how we work and what we care about. Replace this with the site's own about page.";
+---
+
+<Base {title} {description} path="/about/" crumbs={[{ name: title, path: "/about/" }]}>
+  <PageHeader {title} intro="A short line that sums up the business." />
+  <section class="section">
+    <div class="container prose">
+      <h2>Our story</h2>
+      <p>
+        A few paragraphs about the business: where it started, who runs it and what it does best.
+        Keep sentences short and plain.
+      </p>
+      <h2>How we work</h2>
+      <ul>
+        <li>The first step, in a sentence</li>
+        <li>The second step</li>
+        <li>What happens after</li>
+      </ul>
+      <p>
+        <a class="btn" href="/contact/">
+          Start a conversation
+        </a>
+      </p>
+    </div>
+  </section>
+</Base>

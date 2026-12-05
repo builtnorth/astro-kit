@@ -1,0 +1,5 @@
+dist/
+.dist-check/
+pnpm-lock.yaml
+.astro/
+qa-report/

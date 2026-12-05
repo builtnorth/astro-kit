@@ -1,0 +1,81 @@
+---
+import Base from "../layouts/Base.astro";
+import Card from "../components/Card.astro";
+import { formatDate, publishedPosts } from "../lib/posts.ts";
+import { site } from "../site.ts";
+
+const posts = (await publishedPosts()).slice(0, 3);
+---
+
+<Base title={site.name} description={site.description} path="/">
+  <section class="hero">
+    <div class="container">
+      <h1>A clear headline that says what this business does</h1>
+      <p class="hero-intro">
+        One or two sentences on who it's for and why it's different. Replace this with the site's
+        own words.
+      </p>
+      <div class="actions">
+        <a class="btn btn-lg" href="/contact/">
+          Get in touch
+        </a>
+        <a class="btn btn-secondary btn-lg" href="/about/">
+          About us
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="latest">
+    <div class="container">
+      <h2 id="latest">Latest posts</h2>
+      <ul class="grid">
+        {posts.map((p) => (
+          <li>
+            <Card
+              href={`/posts/${p.id}/`}
+              title={p.data.title}
+              text={p.data.description}
+              meta={formatDate(p.data.published)}
+              image={p.data.image}
+              imageAlt={p.data.imageAlt}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    display: flow-root;
+    padding-block: var(--section);
+  }
+  .hero h1 {
+    max-width: 20ch;
+  }
+  .hero-intro {
+    max-width: var(--measure);
+    color: var(--color-muted);
+    font-size: var(--text-lg);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  .grid {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 48em) {
+    .grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

@@ -1,0 +1,92 @@
+---
+import Web3Form from "@builtnorth/astro-kit/Web3Form.astro";
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { site } from "../../site.ts";
+
+const title = "Contact";
+const description = `Get in touch with ${site.name}. Send a message and we'll reply by email, usually within one business day.`;
+---
+
+<Base {title} {description} path="/contact/" crumbs={[{ name: title, path: "/contact/" }]}>
+  <PageHeader
+    {title}
+    intro="Send a message and we'll reply by email, usually within one business day."
+  />
+  <section class="section">
+    <div class="container contact">
+      <Web3Form
+        class="form"
+        accessKey={site.forms.accessKey}
+        redirect="/contact/thanks/"
+        subject={`New message | ${site.name} website`}
+        fromName={`${site.name} website`}
+      >
+        <div class="field">
+          <label for="name">
+            Name{" "}
+            <span class="req" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <input id="name" name="name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="email">
+            Email{" "}
+            <span class="req" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <input id="email" name="email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="message">
+            Message{" "}
+            <span class="req" aria-hidden="true">
+              *
+            </span>
+          </label>
+          <textarea id="message" name="message" rows="6" required></textarea>
+        </div>
+        <p class="muted hint">Fields marked * are required.</p>
+        <button slot="submit" class="btn btn-lg" type="submit">
+          Send message
+        </button>
+      </Web3Form>
+      <aside class="contact-aside">
+        <h2>Prefer email?</h2>
+        <p>
+          <a href={`mailto:${site.email}`}>{site.email}</a>
+        </p>
+      </aside>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .contact {
+    display: grid;
+    gap: var(--space-7);
+  }
+  @media (min-width: 56em) {
+    .contact {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+  .form {
+    display: grid;
+    gap: var(--space-5);
+    max-width: 40rem;
+  }
+  .req {
+    color: var(--color-error);
+  }
+  .hint {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+  .contact-aside h2 {
+    font-size: var(--text-lg);
+  }
+</style>

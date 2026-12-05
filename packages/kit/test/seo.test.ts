@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { createSeo, ldJson } from "../src/seo.ts";
+
+const site = {
+  name: "Example Co",
+  url: "https://example.com/",
+  description: "We make examples.",
+};
+
+describe("ldJson", () => {
+  // The output goes inside <script type="application/ld+json">: a raw "<" lets content close the
+  // tag and run its own script, and raw U+2028/U+2029 end the string in older parsers.
+  it("escapes < and the line separators but parses back to the same data", () => {
+    const graph = [
+      {
+        "@type": "Thing",
+        name: "</script><script>alert(1)</script>",
+        description: `a${String.fromCharCode(0x2028)}b${String.fromCharCode(0x2029)}c <!-- d`,
+      },
+    ];
+    const out = ldJson(graph);
+    expect(out).not.toContain("<");
+    expect(out).not.toContain(String.fromCharCode(0x2028));
+    expect(out).not.toContain(String.fromCharCode(0x2029));
+    expect(JSON.parse(out)).toEqual({ "@context": "https://schema.org", "@graph": graph });
+  });
+});
+
+describe("createSeo", () => {
+  // Search engines join the graph's nodes by @id; a URL on the wrong host or a doubled slash
+  // splits them apart or points canonical data at a page that doesn't exist.
+  it("links every node by @id on the live origin, with or without a trailing slash", () => {
+    for (const url of ["https://example.com", "https://example.com/"]) {
+      const seo = createSeo({ ...site, url });
+      expect(seo.orgId).toBe("https://example.com/#organization");
+      expect(seo.websiteId).toBe("https://example.com/#website");
+      expect(seo.abs("/services/")).toBe("https://example.com/services/");
+      expect(seo.websiteLd()).toMatchObject({
+        "@id": "https://example.com/#website",
+        url: "https://example.com/",
+        publisher: { "@id": "https://example.com/#organization" },
+      });
+      expect(
+        seo.webPageLd({ path: "/about/", title: "About", description: "About us" }),
+      ).toMatchObject({
+        "@id": "https://example.com/about/",
+        url: "https://example.com/about/",
+        isPartOf: { "@id": "https://example.com/#website" },
+      });
+      expect(
+        seo.breadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "Services", path: "/services/" },
+        ]).itemListElement,
+      ).toEqual([
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://example.com/" },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Services",
+          item: "https://example.com/services/",
+        },
+      ]);
+    }
+  });
+
+  // Empty or made-up values (an email of undefined, a price on a quoted service) end up in
+  // search results as facts about the business.
+  it("leaves out what the site didn't give and fills the documented defaults", () => {
+    const bare = createSeo(site);
+    const org = bare.organizationLd({ logoUrl: "https://example.com/logo.png" });
+    expect(org["@type"]).toBe("Organization");
+    expect(org).not.toHaveProperty("email");
+    expect(org).not.toHaveProperty("sameAs");
+    expect(bare.websiteLd().inLanguage).toBe("en-US");
+
+    const quoted = bare.serviceLd({ path: "/audit/", name: "Audit", description: "An audit" });
+    expect(quoted).not.toHaveProperty("offers");
+    expect(quoted.areaServed).toBe("US");
+    // A price of 0 is a real price, not a missing one.
+    expect(bare.serviceLd({ path: "/free/", name: "Free", description: "Free", price: 0 })).toEqual(
+      expect.objectContaining({
+        offers: {
+          "@type": "Offer",
+          price: "0",
+          priceCurrency: "USD",
+          url: "https://example.com/free/",
+        },
+      }),
+    );
+
+    const full = createSeo({
+      ...site,
+      email: "hi@example.com",
+      social: [{ href: "https://social.example/example" }],
+      language: "fr-CA",
+    });
+    expect(
+      full.organizationLd({
+        logoUrl: "https://example.com/logo.png",
+        type: "LocalBusiness",
+        extra: { telephone: "+1-555-0100" },
+      }),
+    ).toMatchObject({
+      "@type": "LocalBusiness",
+      email: "hi@example.com",
+      sameAs: ["https://social.example/example"],
+      telephone: "+1-555-0100",
+    });
+    expect(full.webPageLd({ path: "/", title: "Home", description: "Home" }).inLanguage).toBe(
+      "fr-CA",
+    );
+  });
+
+  // abs() feeds canonical URLs and @ids: a path that resolves to another host would point
+  // search engines at someone else's site, so it throws instead.
+  it("throws for a path that would leave the live origin and resolves plain paths on it", () => {
+    const seo = createSeo(site);
+    for (const path of ["//blog/post", "https://other.example/x", "/\\evil.com"]) {
+      expect(() => seo.abs(path), path).toThrow(/is not a path on/);
+    }
+    expect(seo.abs("/a/")).toBe("https://example.com/a/");
+    expect(seo.abs("a/")).toBe("https://example.com/a/");
+  });
+});

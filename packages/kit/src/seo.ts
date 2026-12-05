@@ -1,0 +1,185 @@
+/**
+ * JSON-LD (schema.org) builders and page-title/canonical helpers. Create them once per site:
+ *
+ *   export const seo = createSeo({ name, url, description, email, social });
+ *   const graph = [seo.organizationLd({ logoUrl }), seo.websiteLd(), seo.webPageLd(page)];
+ *   <script type="application/ld+json" set:html={ldJson(graph)} />
+ */
+
+export type Json = Record<string, unknown>;
+
+export interface SeoSite {
+  name: string;
+  /** Live origin, no trailing slash: "https://example.com". Never a dev or preview host. */
+  url: string;
+  description: string;
+  email?: string;
+  /** Profiles listed as sameAs on the organization. */
+  social?: readonly { href: string }[];
+  /** BCP 47 language tag for inLanguage. Default "en-US". */
+  language?: string;
+}
+
+export interface Crumb {
+  name: string;
+  path: string;
+}
+
+export function createSeo(site: SeoSite) {
+  const origin = new URL(site.url).origin;
+  const language = site.language ?? "en-US";
+  const orgId = `${origin}/#organization`;
+  const websiteId = `${origin}/#website`;
+
+  /** Absolute URL on the live domain. Throws for anything that would leave it ("//x", a full URL). */
+  const abs = (path: string): string => {
+    const url = new URL(path, `${origin}/`);
+    if (url.origin !== origin)
+      throw new Error(`astro-kit seo: "${path}" is not a path on ${origin}`);
+    return url.href;
+  };
+
+  return {
+    orgId,
+    websiteId,
+    abs,
+
+    /** Every title ends with the site name, so search results show it the same way. */
+    pageTitle: (title: string): string =>
+      title.includes(site.name) ? title : `${title} | ${site.name}`,
+
+    /**
+     * The organization. `type` narrows it ("ProfessionalService", "LocalBusiness"...);
+     * `extra` adds fields such as an address.
+     */
+    organizationLd(o: { logoUrl: string; type?: string; extra?: Json }): Json {
+      return {
+        "@type": o.type ?? "Organization",
+        "@id": orgId,
+        name: site.name,
+        url: abs("/"),
+        description: site.description,
+        logo: { "@type": "ImageObject", url: o.logoUrl },
+        image: o.logoUrl,
+        ...(site.email ? { email: site.email } : {}),
+        ...(site.social?.length ? { sameAs: site.social.map((s) => s.href) } : {}),
+        ...o.extra,
+      };
+    },
+
+    websiteLd(): Json {
+      return {
+        "@type": "WebSite",
+        "@id": websiteId,
+        url: abs("/"),
+        name: site.name,
+        publisher: { "@id": orgId },
+        inLanguage: language,
+      };
+    },
+
+    webPageLd(page: { path: string; title: string; description: string }): Json {
+      return {
+        "@type": "WebPage",
+        "@id": abs(page.path),
+        url: abs(page.path),
+        name: page.title,
+        description: page.description,
+        isPartOf: { "@id": websiteId },
+        inLanguage: language,
+      };
+    },
+
+    /** Breadcrumbs in order, home included. */
+    breadcrumbLd(crumbs: Crumb[]): Json {
+      return {
+        "@type": "BreadcrumbList",
+        itemListElement: crumbs.map((c, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: c.name,
+          item: abs(c.path),
+        })),
+      };
+    },
+
+    articleLd(a: {
+      path: string;
+      title: string;
+      description: string;
+      published: Date;
+      updated: Date;
+      image?: string;
+    }): Json {
+      return {
+        "@type": "Article",
+        headline: a.title,
+        description: a.description,
+        mainEntityOfPage: { "@id": abs(a.path) },
+        datePublished: a.published.toISOString(),
+        dateModified: a.updated.toISOString(),
+        author: { "@id": orgId },
+        publisher: { "@id": orgId },
+        ...(a.image ? { image: a.image } : {}),
+      };
+    },
+
+    serviceLd(s: {
+      path: string;
+      name: string;
+      description: string;
+      /** Price; leave out when the service is quoted. */
+      price?: number;
+      /** ISO 4217. Default "USD". */
+      currency?: string;
+      /** Default "US". */
+      areaServed?: string;
+    }): Json {
+      return {
+        "@type": "Service",
+        name: s.name,
+        description: s.description,
+        url: abs(s.path),
+        provider: { "@id": orgId },
+        areaServed: s.areaServed ?? "US",
+        ...(s.price === undefined
+          ? {}
+          : {
+              offers: {
+                "@type": "Offer",
+                price: String(s.price),
+                priceCurrency: s.currency ?? "USD",
+                url: abs(s.path),
+              },
+            }),
+      };
+    },
+
+    faqLd(items: { question: string; answer: string }[]): Json {
+      return {
+        "@type": "FAQPage",
+        mainEntity: items.map((q) => ({
+          "@type": "Question",
+          name: q.question,
+          acceptedAnswer: { "@type": "Answer", text: q.answer },
+        })),
+      };
+    },
+  };
+}
+
+export type Seo = ReturnType<typeof createSeo>;
+
+const LINE_SEPARATOR = String.fromCharCode(0x2028);
+const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
+
+/**
+ * One <script type="application/ld+json"> body. `<` is escaped so content can't close the
+ * tag, and U+2028/U+2029 so older parsers don't end the string.
+ */
+export function ldJson(graph: Json[]): string {
+  return JSON.stringify({ "@context": "https://schema.org", "@graph": graph })
+    .replaceAll("<", "\\u003c")
+    .replaceAll(LINE_SEPARATOR, "\\u2028")
+    .replaceAll(PARAGRAPH_SEPARATOR, "\\u2029");
+}

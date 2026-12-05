@@ -1,0 +1,40 @@
+{
+  "name": "@builtnorth/astro-kit",
+  "version": "0.1.0",
+  "description": "Shared plumbing for Built North Astro sites: security headers, the CSP nonce Worker, SEO helpers, the Web3Forms form and the deploy script.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/builtnorth/astro-kit.git",
+    "directory": "packages/kit"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./headers": "./src/headers.ts",
+    "./seo": "./src/seo.ts",
+    "./Web3Form.astro": "./src/components/Web3Form.astro"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "astro": ">=7.0.0 <8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "astro": "7.4.12",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

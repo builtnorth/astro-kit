@@ -1,0 +1,89 @@
+---
+/**
+ * Site header: the name links home, then the main menu. Mobile-first: the menu wraps under
+ * the name on narrow screens (no script). When a site needs dropdowns or a toggled mobile
+ * menu, use the kit's accessible components rather than building new ones.
+ */
+import { mainNav, site } from "../site.ts";
+
+interface Props {
+  /** Current page path, to mark the active menu item. */
+  path: string;
+}
+const { path } = Astro.props;
+const current = (href: string) => (path === href || path.startsWith(href) ? "page" : undefined);
+---
+
+<header class="header">
+  <div class="container header-inner">
+    <a class="brand" href="/">
+      {site.name}
+    </a>
+    <nav aria-label="Main">
+      <ul class="menu">
+        {mainNav.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class:list={item.button ? ["btn", "btn-sm"] : ["menu-link"]}
+              aria-current={current(item.href)}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .header {
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg);
+  }
+  .header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding-block: var(--space-4);
+  }
+  .brand {
+    color: var(--color-text);
+    font-size: var(--text-lg);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .brand:hover {
+    color: var(--color-accent);
+  }
+  .menu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .menu-link {
+    display: inline-block;
+    padding-block: var(--space-2);
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+    transition:
+      color var(--ease),
+      text-decoration-color var(--ease);
+  }
+  .menu-link:hover,
+  .menu-link[aria-current="page"] {
+    color: var(--color-accent);
+    text-decoration-color: currentColor;
+  }
+</style>

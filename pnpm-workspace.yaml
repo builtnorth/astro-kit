@@ -1,0 +1,15 @@
+# The working copy: the starter site (root) and the kit it runs from source (packages/kit).
+packages:
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+# node_modules is written by the Linux container but also read by editor tooling on the Mac,
+# so install native binaries (rolldown, esbuild, workerd) for both.
+supportedArchitectures:
+  os: [darwin, linux]
+  cpu: [arm64]
+  libc: [glibc]

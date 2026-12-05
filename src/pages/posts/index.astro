@@ -1,0 +1,48 @@
+---
+import Base from "../../layouts/Base.astro";
+import Card from "../../components/Card.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { formatDate, publishedPosts } from "../../lib/posts.ts";
+
+const posts = await publishedPosts();
+const title = "Posts";
+const description = "News, guides and notes. Replace this with a line about what the posts cover.";
+---
+
+<Base {title} {description} path="/posts/" crumbs={[{ name: title, path: "/posts/" }]}>
+  <PageHeader {title} intro={description} />
+  <section class="section">
+    <div class="container">
+      <ul class="grid">
+        {posts.map((p) => (
+          <li>
+            <Card
+              href={`/posts/${p.id}/`}
+              title={p.data.title}
+              text={p.data.description}
+              meta={formatDate(p.data.published)}
+              image={p.data.image}
+              imageAlt={p.data.imageAlt}
+              level={2}
+            />
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .grid {
+    display: grid;
+    gap: var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 48em) {
+    .grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

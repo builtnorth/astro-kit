@@ -1,0 +1,23 @@
+---
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+---
+
+<Base
+  title="Message sent"
+  description="Thanks for getting in touch. Your message is on its way and we'll reply by email soon."
+  path="/contact/thanks/"
+  noindex
+>
+  <PageHeader
+    title="Thanks, your message is on its way"
+    intro="We'll reply by email, usually within one business day."
+  >
+    <p>
+      <a class="btn" href="/">
+        Back to the homepage
+      </a>
+    </p>
+  </PageHeader>
+  <div class="section"></div>
+</Base>

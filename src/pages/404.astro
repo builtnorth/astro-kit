@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHeader from "../components/PageHeader.astro";
+---
+
+<Base
+  title="Page not found"
+  description="This page doesn't exist. Check the address, or head back to the homepage."
+  path="/404/"
+  noindex
+>
+  <PageHeader
+    title="Page not found"
+    intro="This page doesn't exist. Check the address, or head back to the homepage."
+  >
+    <p>
+      <a class="btn" href="/">
+        Go to the homepage
+      </a>
+    </p>
+  </PageHeader>
+  <div class="section"></div>
+</Base>

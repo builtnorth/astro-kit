@@ -1,0 +1,44 @@
+# Local development. Install once, then start the dev server:
+#   docker compose up -d                       https://astro-kit.orb.local or http://127.0.0.1:4321
+#   docker compose run --rm install pnpm build
+#   docker compose run --rm qa                 build, then every QA check (see qa/README.md)
+name: astro-kit
+
+x-node: &node
+  build: { context: ., target: dev }
+  working_dir: /app
+  # pnpm keeps its store in node_modules/.pnpm-store: it hardlinks from the store, which only
+  # works on the same filesystem as the project.
+  volumes:
+    - .:/app
+  environment:
+    ASTRO_TELEMETRY_DISABLED: "1"
+    WRANGLER_SEND_METRICS: "false"
+
+services:
+  install:
+    <<: *node
+    command: pnpm install
+    restart: "no"
+
+  site:
+    <<: *node
+    depends_on:
+      install:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:4321:4321"
+    labels:
+      dev.orbstack.domains: astro-kit.orb.local
+      dev.orbstack.http-port: "4321"
+    command: pnpm exec astro dev --host 0.0.0.0 --port 4321
+    restart: unless-stopped
+
+  # The QA suite: builds the site, serves dist with Cloudflare's own runtime (wrangler, with
+  # the real _headers, nonce Worker, redirects and 404 page), then runs Playwright against it.
+  qa:
+    <<: *node
+    build: { context: ., target: qa }
+    profiles: [qa]
+    command: pnpm qa
+    restart: "no"

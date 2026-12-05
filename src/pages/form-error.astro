@@ -1,0 +1,35 @@
+---
+import Base from "../layouts/Base.astro";
+import PageHeader from "../components/PageHeader.astro";
+import { site } from "../site.ts";
+---
+
+<Base
+  title="Message not sent"
+  description="Something went wrong sending the form. Please try again, or email us directly instead."
+  path="/form-error/"
+  noindex
+>
+  <PageHeader
+    title="Your message wasn't sent"
+    intro="Something went wrong on the way. Please try again, or email us instead."
+  >
+    <p class="actions">
+      <a class="btn" href="/contact/">
+        Try again
+      </a>
+      <a class="btn btn-secondary" href={`mailto:${site.email}`}>
+        Email {site.email}
+      </a>
+    </p>
+  </PageHeader>
+  <div class="section"></div>
+</Base>
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+</style>

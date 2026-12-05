@@ -1,0 +1,75 @@
+---
+import { footerNav, site } from "../site.ts";
+
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div>
+      <p class="footer-name">{site.name}</p>
+      <p class="footer-muted">
+        <a href={`mailto:${site.email}`}>{site.email}</a>
+      </p>
+    </div>
+    <nav aria-label="Footer">
+      <ul class="footer-menu">
+        {footerNav.map((item) => (
+          <li>
+            <a href={item.href}>{item.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <p class="footer-muted footer-legal">
+      &copy; {year}
+      {site.name}. Site by <a href={site.builtBy.href}>{site.builtBy.label}</a>.
+    </p>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    background: var(--color-footer-bg);
+    color: var(--color-footer-text);
+  }
+  .footer-inner {
+    display: grid;
+    gap: var(--space-6);
+    padding-block: var(--space-7);
+  }
+  @media (min-width: 48em) {
+    .footer-inner {
+      grid-template-columns: 1fr auto;
+    }
+    .footer-legal {
+      grid-column: 1 / -1;
+    }
+  }
+  .footer a {
+    color: var(--color-footer-text);
+  }
+  .footer a:hover {
+    color: var(--color-footer-muted);
+  }
+  .footer :focus-visible {
+    outline-color: var(--color-footer-text);
+  }
+  .footer-name {
+    margin-bottom: var(--space-2);
+    font-size: var(--text-lg);
+    font-weight: 700;
+  }
+  .footer-muted {
+    margin: 0;
+    color: var(--color-footer-muted);
+    font-size: var(--text-sm);
+  }
+  .footer-menu {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>

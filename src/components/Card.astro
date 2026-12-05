@@ -1,0 +1,88 @@
+---
+/**
+ * A card that links somewhere. The whole card is the <a>, so the image, title and text are
+ * all one click target. Don't stretch a link over the card with ::after: that only covers its
+ * nearest positioned ancestor, which once left a site's card images unclickable.
+ */
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+
+interface Props {
+  href: string;
+  title: string;
+  text?: string;
+  /** Small line above the title (a date, a category). */
+  meta?: string;
+  image?: ImageMetadata;
+  imageAlt?: string;
+  /** Heading level for the title, to fit the page outline. */
+  level?: 2 | 3;
+}
+const { href, title, text, meta, image, imageAlt = "", level = 3 } = Astro.props;
+const Heading = `h${level}` as const;
+---
+
+<a class="card" href={href}>
+  {image && (
+    <Image
+      class="card-img"
+      src={image}
+      alt={imageAlt}
+      widths={[400, 800]}
+      sizes="(min-width: 48em) 33vw, 100vw"
+    />
+  )}
+  <span class="card-body">
+    {meta && <span class="card-meta">{meta}</span>}
+    <Heading class="card-title">{title}</Heading>
+    {text && <span class="card-text">{text}</span>}
+  </span>
+</a>
+
+<style>
+  .card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    color: var(--color-text);
+    text-decoration: none;
+    transition:
+      border-color var(--ease),
+      transform var(--ease);
+  }
+  .card:hover {
+    border-color: var(--color-accent);
+    color: var(--color-text);
+    transform: translateY(-2px);
+  }
+  .card-img {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
+  .card-body {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-5);
+  }
+  .card-meta {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+  .card-title {
+    margin: 0;
+    color: var(--color-accent);
+    font-size: var(--text-lg);
+  }
+  .card:hover .card-title {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .card-text {
+    color: var(--color-muted);
+  }
+</style>

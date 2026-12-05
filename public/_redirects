@@ -1,0 +1,3 @@
+# Moved or removed URLs (Cloudflare static assets _redirects format): old new status
+# /old-page/    /new-page/    301
+/sitemap.xml    /sitemap-index.xml    301

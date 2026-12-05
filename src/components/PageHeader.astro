@@ -1,0 +1,28 @@
+---
+/** The top of an inner page: title and intro on the page background (no gray band). */
+interface Props {
+  title: string;
+  intro?: string;
+}
+const { title, intro } = Astro.props;
+---
+
+<div class="page-header">
+  <div class="container">
+    <h1>{title}</h1>
+    {intro && <p class="intro">{intro}</p>}
+    <slot />
+  </div>
+</div>
+
+<style>
+  .page-header {
+    display: flow-root;
+    padding-block: var(--section) 0;
+  }
+  .intro {
+    max-width: var(--measure);
+    color: var(--color-muted);
+    font-size: var(--text-lg);
+  }
+</style>

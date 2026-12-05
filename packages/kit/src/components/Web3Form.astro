@@ -1,0 +1,107 @@
+---
+/**
+ * A form that posts to Web3Forms (free plan), with everything every site's forms need: the
+ * hidden fields, a same-domain redirect after sending, a honeypot, and hCaptcha loaded only
+ * when the form is near the screen or in use (~550KB, so pages don't pay for it up front).
+ * The site supplies the fields and the submit button; field names become the labels in the
+ * email. Needs `thirdParties: ["hcaptcha", "web3forms"]` in securityHeaders().
+ *
+ *   <Web3Form accessKey={site.forms.accessKey} redirect="/contact/thanks/" subject="New message">
+ *     <label for="email">Email</label> <input id="email" name="email" type="email" required />
+ *     <button slot="submit" class="btn" type="submit">Send</button>
+ *   </Web3Form>
+ */
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends Omit<HTMLAttributes<"form">, "action" | "method"> {
+  /** Web3Forms access key. Public by design: it only says which inbox gets the email. */
+  accessKey: string;
+  /** Path on this site to send people to after sending, like "/contact/thanks/". */
+  redirect: string;
+  /** Email subject. */
+  subject: string;
+  /** Sender name in the email. Defaults to the site's host name. */
+  fromName?: string;
+  /** Free plans must use Web3Forms' shared hCaptcha site key (the default). */
+  hcaptchaSiteKey?: string;
+}
+
+const {
+  accessKey,
+  redirect,
+  subject,
+  fromName,
+  hcaptchaSiteKey = "50b2fe65-b00b-4b9e-ad62-3ba471098be2",
+  ...attrs
+} = Astro.props;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+if (!UUID.test(accessKey))
+  throw new Error(`Web3Form: accessKey "${accessKey}" is not a Web3Forms key`);
+if (!UUID.test(hcaptchaSiteKey))
+  throw new Error("Web3Form: hcaptchaSiteKey is not an hCaptcha site key");
+if (!Astro.site)
+  throw new Error("Web3Form: set `site` in astro.config so the redirect can be absolute");
+// The free plan only redirects within the site, and an outside URL here would be an open
+// redirect. Checked on the parsed URL: "//x" and "/\x" both leave the site.
+const redirectUrl = new URL(redirect, Astro.site);
+if (!redirect.startsWith("/") || redirectUrl.origin !== Astro.site.origin)
+  throw new Error(`Web3Form: redirect "${redirect}" must be a path on this site`);
+// Stable across builds (a random id would change every deploy); unique per form on a page.
+const honeypotId = `${attrs.id ?? `web3form${redirect.replace(/[^a-z0-9]+/gi, "-")}`}-botcheck`;
+---
+
+<form
+  {...attrs}
+  action="https://api.web3forms.com/submit"
+  method="post"
+  accept-charset="UTF-8"
+  data-web3form
+>
+  <input type="hidden" name="access_key" value={accessKey} />
+  <input type="hidden" name="subject" value={subject} />
+  <input type="hidden" name="from_name" value={fromName ?? Astro.site.hostname} />
+  <input type="hidden" name="redirect" value={redirectUrl.href} />
+  <slot />
+  <!-- Honeypot: hidden from people; bots tick it and Web3Forms drops the submission. -->
+  <div class="web3form-honeypot" aria-hidden="true">
+    <label for={honeypotId}>Leave this unticked</label>
+    <input id={honeypotId} name="botcheck" type="checkbox" tabindex="-1" autocomplete="off" />
+  </div>
+  <div class="h-captcha" data-sitekey={hcaptchaSiteKey}></div>
+  <slot name="submit" />
+</form>
+
+<script>
+  let loaded = false;
+  const io = new IntersectionObserver(
+    (entries) => entries.some((e) => e.isIntersecting) && load(),
+    {
+      rootMargin: "400px",
+    },
+  );
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    io.disconnect();
+    const s = document.createElement("script");
+    s.src = "https://js.hcaptcha.com/1/api.js?recaptchacompat=off";
+    s.async = true;
+    document.head.append(s);
+  }
+  for (const form of document.querySelectorAll("form[data-web3form]")) {
+    io.observe(form);
+    form.addEventListener("focusin", load, { once: true });
+  }
+</script>
+
+<style>
+  .web3form-honeypot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

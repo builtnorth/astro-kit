@@ -1,0 +1,62 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import PageHeader from "../../components/PageHeader.astro";
+import { formatDate, publishedPosts } from "../../lib/posts.ts";
+import { seo } from "../../lib/seo.ts";
+
+export async function getStaticPaths() {
+  return (await publishedPosts()).map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const path = `/posts/${post.id}/`;
+const updated = post.data.updated ?? post.data.published;
+---
+
+<Base
+  title={post.data.title}
+  description={post.data.description}
+  {path}
+  ogType="article"
+  image={post.data.image}
+  imageAlt={post.data.imageAlt}
+  crumbs={[
+    { name: "Posts", path: "/posts/" },
+    { name: post.data.title, path },
+  ]}
+  jsonLd={[
+    seo.articleLd({
+      path,
+      title: post.data.title,
+      description: post.data.description,
+      published: post.data.published,
+      updated,
+    }),
+  ]}
+>
+  <PageHeader title={post.data.title}>
+    <p class="muted">
+      <time datetime={post.data.published.toISOString()}>{formatDate(post.data.published)}</time>
+    </p>
+  </PageHeader>
+  <article class="section">
+    <div class="container prose post-body">
+      <Content />
+    </div>
+  </article>
+</Base>
+
+<style>
+  /* Scoped styles don't reach rendered Markdown, hence :global() for its elements. */
+  .post-body :global(h2) {
+    margin-top: var(--space-7);
+  }
+  .post-body :global(code) {
+    padding: 0.1em 0.3em;
+    border-radius: 4px;
+    background: var(--color-surface);
+    font-size: 0.9em;
+  }
+</style>
