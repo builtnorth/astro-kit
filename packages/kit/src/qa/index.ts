@@ -1,0 +1,26 @@
+/**
+ * The kit's QA checks for a site, run with Playwright against its build served by wrangler.
+ *
+ *   // playwright.config.ts
+ *   export default qaConfig();
+ *   // qa/kit.spec.ts
+ *   kitQa({ origin: site.url, noindex });
+ *
+ * A site adds its own checks as more *.spec.ts files in qa/.
+ */
+import { formTests } from "./forms.ts";
+import { crawler } from "./pages.ts";
+import { securityTests } from "./security.ts";
+
+export { BASE_URL, qaConfig } from "./config.ts";
+export { crawler, sitemapPaths } from "./pages.ts";
+
+/**
+ * Registers the kit's checks in the calling spec file. `origin` is the site's live origin;
+ * `noindex` the paths of pages nothing links to (404, confirmations), so they're checked too.
+ */
+export function kitQa(o: { origin: string; noindex: readonly string[] }): void {
+  const pages = crawler(o);
+  securityTests(pages, o);
+  formTests(pages, o);
+}
