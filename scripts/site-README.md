@@ -19,8 +19,8 @@ Everything runs in Docker; nothing needs Node or pnpm on the Mac.
 | `docker compose run --rm qa pnpm verify`     | Everything: types, lint, format, QA                         |
 | `sh scripts/deploy-site.sh [--push]`         | Build and publish to the `site` branch (on the Mac)         |
 
-To update the kit: change its tag in `package.json` (read its CHANGELOG first), run
-`docker compose run --rm install pnpm install`, then the QA suite.
+To update the kit: read its CHANGELOG, run
+`docker compose run --rm install pnpm update @siratik/astro-kit`, then the QA suite.
 
 ## Launch checklist
 

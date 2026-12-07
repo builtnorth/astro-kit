@@ -8,18 +8,17 @@ nothing specific to one site.
 
 ## Install
 
-The kit lives in the `builtnorth/astro-kit` working copy, next to the starter site that runs it
-from source. Sites install a release tag from GitHub with pnpm (no registry, no token; npm
-can't install a package from a folder of a repo):
-
-```json
-"dependencies": {
-  "@siratik/astro-kit": "github:builtnorth/astro-kit#v0.2.0&path:packages/kit"
-}
+```sh
+pnpm add @siratik/astro-kit
 ```
 
-To update, change the tag and run `docker compose run --rm install pnpm install`. Read
-[CHANGELOG.md](CHANGELOG.md) first: a major version can need changes in the site.
+Needs Astro 7 and Node 26. Releases are published from GitHub Actions with
+[provenance](https://docs.npmjs.com/generating-provenance-statements), so each version on npm
+links to the commit and workflow that built it.
+
+To update: `pnpm update @siratik/astro-kit` (in Docker, for Built North sites). Read
+[CHANGELOG.md](CHANGELOG.md) first: while the version is 0.x, a minor version can need changes in
+the site; after 1.0, only a major one.
 
 ## Setup
 
@@ -339,15 +338,30 @@ docker compose run --rm install pnpm test:kit # the kit's type check and unit te
 docker compose run --rm qa                    # the starter's QA suite, kit included
 ```
 
-The kit ships TypeScript source; Astro compiles it, so there's no build step.
+In the workspace the starter runs the TypeScript source, so there's no build step while
+developing. The npm package is compiled: `pnpm build` writes `dist/` (JavaScript and type
+declarations, plus the `.astro` components and the Worker as source), and `publishConfig` points
+the published exports there. To check the package as npm will ship it (packs it, installs it in
+a copy of the starter outside the workspace, builds and type-checks that):
+
+```sh
+docker compose run --rm install sh scripts/pack-check.sh
+```
 
 ## Releasing
 
 Versions follow the commit types: `feat` is a minor release, `fix`/`perf`/`refactor` a patch,
-and `!` or `BREAKING CHANGE:` a major one.
+and `!` or `BREAKING CHANGE:` a major one (a minor one while the version is 0.x).
 
-1. From the root: `docker compose run --rm qa pnpm verify`
-2. Set `version` in this `package.json`, add the entry to `CHANGELOG.md`
+1. From the root: `docker compose run --rm qa pnpm verify`, then the pack check above
+2. Set `version` in this `package.json`; date its `CHANGELOG.md` entry (`## 0.2.0 (2026-12-07)`)
 3. Commit `chore: release v0.2.0`, tag `v0.2.0`, push the commit and the tag
-4. Create the GitHub release from the tag, with the changelog entry as notes
-5. Bump the tag in each site, run its QA suite, deploy
+4. The Release workflow (`.github/workflows/release.yml`) checks the tag matches the version,
+   runs the checks and the pack check, publishes to npm with provenance and creates the GitHub
+   release from the changelog entry
+5. Update the kit in each site, run its QA suite, deploy
+
+Publishing uses npm trusted publishing, so there's no npm token anywhere. Set up once: on
+npmjs.com, the package's Settings, Trusted Publisher, GitHub Actions: organisation `builtnorth`,
+repository `astro-kit`, workflow `release.yml`, environment `npm`. In the repo's GitHub settings,
+Environments, `npm`: add yourself as a required reviewer, so every publish waits for approval.

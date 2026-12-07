@@ -1,7 +1,8 @@
 # Changelog
 
 All notable changes. Versions follow [semver](https://semver.org): a site can take any minor
-or patch update without changes; a major update says what to change.
+or patch update without changes; a major update says what to change. While the version is 0.x,
+a minor update can be breaking and says so.
 
 ## 0.2.0 (unreleased)
 
@@ -21,6 +22,9 @@ on or off. 0.1.0 was never released, so no site needs to migrate.
 .siratik-deploy`; list the rest in `DEPLOY_REQUIRE`.
 
 ### Features
+
+- Published on npm (MIT), compiled to JavaScript with type declarations, with provenance:
+  `pnpm add @siratik/astro-kit`.
 
 - `kit()` options, checked when the config loads: an unknown key or bad value stops the build.
 - `Head.astro`: title, description, robots, canonical, link previews, article dates, sitemap,
