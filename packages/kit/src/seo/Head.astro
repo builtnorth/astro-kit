@@ -1,0 +1,134 @@
+---
+/**
+ * The SEO part of every page's <head>: title, description, robots, canonical, link previews,
+ * article dates, links to the sitemap, llms.txt and the page's Markdown version, and the
+ * JSON-LD graph. Render it inside the layout's <head>; icons, fonts and theme colour stay in
+ * the layout. An Astro integration can't add tags to <head>, which is why this is a component.
+ *
+ *   <head>
+ *     <Head {title} {description} {path} logo={logo} defaultImage={share} />
+ *     <link rel="icon" href="/favicon.png" />
+ *   </head>
+ */
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
+import { getEntry } from "astro:content";
+import config from "virtual:@siratik/astro-kit/config";
+import { ldJson, seo, type Crumb, type Json } from "./index.ts";
+
+interface Props {
+  title: string;
+  description: string;
+  /** Path of the canonical URL, with a trailing slash: "/about/". */
+  path: string;
+  /** The organisation's logo, for its JSON-LD. */
+  logo: ImageMetadata;
+  /** Link preview image when the page has none of its own. */
+  defaultImage: ImageMetadata;
+  /** The page's own link preview image; cropped to 1200x630. */
+  image?: ImageMetadata;
+  imageAlt?: string;
+  ogType?: "website" | "article";
+  /** Keep out of search (404, confirmations): noindex, no canonical, not in the sitemap. */
+  noindex?: boolean;
+  /** Breadcrumbs, home left out; adds a BreadcrumbList. */
+  crumbs?: Crumb[];
+  /** The page's own JSON-LD nodes (Article, Service, FAQPage...). */
+  jsonLd?: Json[];
+  /** When the page was first published and last changed: article dates, and sitemap lastmod. */
+  published?: Date;
+  updated?: Date;
+}
+
+const {
+  title,
+  description,
+  path,
+  logo,
+  defaultImage,
+  image,
+  imageAlt,
+  ogType = "website",
+  noindex = false,
+  crumbs,
+  jsonLd = [],
+  published,
+  updated,
+} = Astro.props;
+
+const pageTitle = seo.pageTitle(title);
+const canonical = seo.abs(path);
+const locale = config.site.language.replace("-", "_");
+
+const share = await getImage({
+  src: image ?? defaultImage,
+  width: 1200,
+  height: 630,
+  fit: "cover",
+  format: image ? "jpg" : "png",
+  quality: 82,
+});
+const shareAlt = image ? (imageAlt ?? "") : config.site.name;
+const logoImage = await getImage({ src: logo, format: "png" });
+
+/** The Markdown version, when this page is an entry of a collection that has them. */
+let markdown: string | undefined;
+if (config.markdown && !noindex) {
+  for (const [collection, base] of Object.entries(config.markdown.collections)) {
+    const id = /^([^/]+)\/$/.exec(path.startsWith(base) ? path.slice(base.length) : "")?.[1];
+    if (!id) continue;
+    // Collection names come from the site's options, so the type can't be narrowed here.
+    const entry = await getEntry(collection as never, id);
+    if (entry && (entry.data as { draft?: unknown }).draft !== true) markdown = `${base}${id}.md`;
+  }
+}
+
+const graph = [
+  seo.organizationLd({
+    logo: {
+      url: seo.abs(logoImage.src),
+      width: Number(logoImage.attributes.width ?? logo.width),
+      height: Number(logoImage.attributes.height ?? logo.height),
+    },
+  }),
+  seo.websiteLd(),
+  seo.webPageLd({ path, title: pageTitle, description }),
+  ...(crumbs ? [seo.breadcrumbLd([{ name: "Home", path: "/" }, ...crumbs])] : []),
+  ...jsonLd,
+];
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{pageTitle}</title>
+<meta name="description" content={description} />
+{noindex ? (
+  <meta name="robots" content="noindex, follow" />
+) : (
+  <>
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:url" content={canonical} />
+  </>
+)}
+<meta property="og:locale" content={locale} />
+<meta property="og:type" content={ogType} />
+<meta property="og:site_name" content={config.site.name} />
+<meta property="og:title" content={pageTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:image" content={seo.abs(share.src)} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+{shareAlt && <meta property="og:image:alt" content={shareAlt} />}
+<meta name="twitter:card" content="summary_large_image" />
+{published && <meta property="article:published_time" content={published.toISOString()} />}
+{(updated ?? published) && (
+  <meta property="article:modified_time" content={(updated ?? published)!.toISOString()} />
+)}
+{config.sitemap && <link rel="sitemap" href="/sitemap.xml" />}
+{config.llmsTxt && <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />}
+{markdown && <link rel="alternate" type="text/markdown" href={markdown} title="Markdown version" />}
+<script type="application/ld+json" set:html={ldJson(graph)} />

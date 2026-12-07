@@ -1,5 +1,6 @@
 /**
  * Site-wide details: one place for the name, contact info, menus, forms and noindex pages.
+ * astro.config.ts passes the name, URL, description, email and profiles to the kit.
  * Change everything marked "set per site" when starting a new site. scripts/deploy-site.sh
  * refuses to publish while the URL or the form key is still a placeholder.
  */
@@ -49,7 +50,7 @@ export const footerNav: NavLink[] = [
 ];
 
 /**
- * Pages kept out of search: each also passes `noindex` to Base.astro, and astro.config.ts
- * leaves them out of the XML sitemap. The QA suite checks the two agree.
+ * Pages kept out of search, which nothing links to: each passes `noindex` to Base.astro (which
+ * also keeps it out of the sitemap), and this list lets the QA suite find and check them.
  */
 export const noindex = ["/404/", "/form-error/", "/contact/thanks/"];

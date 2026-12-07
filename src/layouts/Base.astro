@@ -1,118 +1,39 @@
 ---
 /**
- * Every page's HTML shell: meta tags, canonical, link previews, JSON-LD, the skip link, header
- * and footer. Pages pass their own title, description and path.
+ * Every page's HTML shell: the kit's Head (meta tags, canonical, link previews, JSON-LD), the
+ * icons, the skip link, header and footer. Pages pass their own title, description and path.
  */
 import "../styles/tokens.css";
 import "../styles/base.css";
-import type { ImageMetadata } from "astro";
-import { getImage } from "astro:assets";
-import { ldJson, type Crumb } from "@builtnorth/astro-kit/seo";
+import type { ComponentProps } from "astro/types";
+import Head from "@siratik/astro-kit/Head.astro";
 import defaultShare from "../assets/share.png";
 import logo from "../assets/logo.png";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
-import { seo } from "../lib/seo.ts";
-import { site } from "../site.ts";
 
-interface Props {
-  title: string;
-  description: string;
-  /** Path of the canonical URL, with a trailing slash, like "/about/". */
-  path: string;
-  /** Extra JSON-LD nodes for this page (Article, Service, FAQPage...). */
-  jsonLd?: Record<string, unknown>[];
-  /** Breadcrumbs, home excluded; adds a BreadcrumbList. */
-  crumbs?: Crumb[];
-  ogType?: "website" | "article";
-  /** Image for link previews; cropped to 1200x630. Defaults to the site's share image. */
-  image?: ImageMetadata;
-  imageAlt?: string;
-  /** Keep out of search (404, confirmations): robots noindex, no canonical. Also list the
-   * path in `noindex` in src/site.ts so the sitemap leaves it out. */
-  noindex?: boolean;
-}
+/** Head's props, less the two images every page shares. A noindex page also goes in `noindex`
+ * in src/site.ts, so the QA suite visits it. */
+type Props = Omit<ComponentProps<typeof Head>, "logo" | "defaultImage">;
 
-const {
-  title,
-  description,
-  path,
-  jsonLd = [],
-  crumbs,
-  ogType = "website",
-  image,
-  imageAlt,
-  noindex = false,
-} = Astro.props;
-
-const pageTitle = seo.pageTitle(title);
-const canonical = seo.abs(path);
-
-const share = await getImage({
-  src: image ?? defaultShare,
-  width: 1200,
-  height: 630,
-  fit: "cover",
-  format: image ? "jpg" : "png",
-  quality: 82,
-});
-const shareUrl = seo.abs(share.src);
-const shareAlt = image ? (imageAlt ?? "") : `${site.name}`;
-const logoUrl = seo.abs((await getImage({ src: logo, format: "png" })).src);
-
-const graph = [
-  seo.organizationLd({ logoUrl }),
-  seo.websiteLd(),
-  seo.webPageLd({ path, title: pageTitle, description }),
-  ...(crumbs ? [seo.breadcrumbLd([{ name: "Home", path: "/" }, ...crumbs])] : []),
-  ...jsonLd,
-];
+const props = Astro.props;
 ---
 
 <!doctype html>
 <html lang="en-US">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{pageTitle}</title>
-    <meta name="description" content={description} />
-    {noindex ? (
-      <meta name="robots" content="noindex, follow" />
-    ) : (
-      <>
-        <meta
-          name="robots"
-          content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
-        />
-        <link rel="canonical" href={canonical} />
-        <meta property="og:url" content={canonical} />
-      </>
-    )}
-    <meta property="og:locale" content="en_US" />
-    <meta property="og:type" content={ogType} />
-    <meta property="og:site_name" content={site.name} />
-    <meta property="og:title" content={pageTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:image" content={shareUrl} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    {shareAlt && <meta property="og:image:alt" content={shareAlt} />}
-    <meta name="twitter:card" content="summary_large_image" />
-
+    <Head {...props} {logo} defaultImage={defaultShare} />
     <link rel="icon" href="/favicon.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
     <meta name="theme-color" content="#ffffff" />
-
-    <script type="application/ld+json" set:html={ldJson(graph)} />
   </head>
   <body>
     <a class="skip-link" href="#main">
       Skip to content
     </a>
     <div class="site-wrap">
-      <Header path={path} />
+      <Header path={props.path} />
       <main id="main" tabindex="-1">
         <slot />
       </main>

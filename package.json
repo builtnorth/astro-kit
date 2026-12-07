@@ -17,11 +17,10 @@
     "serve:dist": "wrangler dev --config dist/wrangler.jsonc --ip 0.0.0.0 --port 8787 --show-interactive-dev-session=false",
     "qa": "astro build && playwright test",
     "verify": "pnpm check && pnpm lint && pnpm format:check && pnpm test:kit && pnpm qa",
-    "test:kit": "pnpm --filter @builtnorth/astro-kit check && pnpm --filter @builtnorth/astro-kit test"
+    "test:kit": "pnpm --filter @siratik/astro-kit check && pnpm --filter @siratik/astro-kit test"
   },
   "dependencies": {
-    "@astrojs/sitemap": "3.7.7",
-    "@builtnorth/astro-kit": "workspace:*",
+    "@siratik/astro-kit": "workspace:*",
     "astro": "7.4.12"
   },
   "devDependencies": {

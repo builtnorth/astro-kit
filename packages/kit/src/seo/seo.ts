@@ -1,9 +1,8 @@
 /**
- * JSON-LD (schema.org) builders and page-title/canonical helpers. Create them once per site:
- *
- *   export const seo = createSeo({ name, url, description, email, social });
- *   const graph = [seo.organizationLd({ logoUrl }), seo.websiteLd(), seo.webPageLd(page)];
- *   <script type="application/ld+json" set:html={ldJson(graph)} />
+ * JSON-LD (schema.org) builders and page-title/canonical helpers. Head.astro builds each page's
+ * graph with them; pages add their own nodes (Article, Service, FAQPage) through
+ * `import { seo } from "@siratik/astro-kit/seo"`, which is created from the site's options.
+ * Every node links to the others by @id.
  */
 
 export type Json = Record<string, unknown>;
@@ -18,6 +17,15 @@ export interface SeoSite {
   social?: readonly { href: string }[];
   /** BCP 47 language tag for inLanguage. Default "en-US". */
   language?: string;
+  /** The organisation's schema.org type. Default "Organization". */
+  organizationType?: string;
+}
+
+export interface Logo {
+  /** Absolute URL. */
+  url: string;
+  width: number;
+  height: number;
 }
 
 export interface Crumb {
@@ -35,7 +43,7 @@ export function createSeo(site: SeoSite) {
   const abs = (path: string): string => {
     const url = new URL(path, `${origin}/`);
     if (url.origin !== origin)
-      throw new Error(`astro-kit seo: "${path}" is not a path on ${origin}`);
+      throw new Error(`@siratik/astro-kit seo: "${path}" is not a path on ${origin}`);
     return url.href;
   };
 
@@ -48,19 +56,16 @@ export function createSeo(site: SeoSite) {
     pageTitle: (title: string): string =>
       title.includes(site.name) ? title : `${title} | ${site.name}`,
 
-    /**
-     * The organization. `type` narrows it ("ProfessionalService", "LocalBusiness"...);
-     * `extra` adds fields such as an address.
-     */
-    organizationLd(o: { logoUrl: string; type?: string; extra?: Json }): Json {
+    /** The organisation, with its logo. `extra` adds fields such as an address. */
+    organizationLd(o: { logo: Logo; extra?: Json }): Json {
       return {
-        "@type": o.type ?? "Organization",
+        "@type": site.organizationType ?? "Organization",
         "@id": orgId,
         name: site.name,
         url: abs("/"),
         description: site.description,
-        logo: { "@type": "ImageObject", url: o.logoUrl },
-        image: o.logoUrl,
+        logo: { "@type": "ImageObject", ...o.logo },
+        image: o.logo.url,
         ...(site.email ? { email: site.email } : {}),
         ...(site.social?.length ? { sameAs: site.social.map((s) => s.href) } : {}),
         ...o.extra,

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 /**
  * Cloudflare `_headers` for a built site. Scripts are locked to this origin, the third parties
  * the site turns on, and the exact inline scripts the build produced (by sha256), so an
- * injected script can't run. The nonce Worker (worker.ts) also adds a per-request nonce for
+ * injected script can't run. The nonce Worker (./worker.ts) also adds a per-request nonce for
  * the scripts Cloudflare injects. Styles allow inline (Astro's scoped style attributes; inline
  * CSS can't run code).
  */
@@ -25,7 +25,7 @@ export type Directive =
   | "frame-ancestors";
 
 /** Directives in the order they're written; a directive with no sources is left out. */
-const DIRECTIVES: readonly Directive[] = [
+export const DIRECTIVES: readonly Directive[] = [
   "default-src",
   "script-src",
   "style-src",

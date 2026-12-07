@@ -1,7 +1,7 @@
 {
-  "name": "@builtnorth/astro-kit",
-  "version": "0.1.0",
-  "description": "Shared plumbing for Built North Astro sites: security headers, the CSP nonce Worker, SEO helpers, the Web3Forms form and the deploy script.",
+  "name": "@siratik/astro-kit",
+  "version": "0.2.0",
+  "description": "Siratik Astro Kit: security headers, the CSP nonce Worker, SEO (head, JSON-LD, robots.txt, sitemap, llms.txt, Markdown versions, IndexNow), the Web3Forms form and the deploy script, each turned on or off per site.",
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
@@ -12,11 +12,16 @@
   "engines": {
     "node": ">=26.0.0"
   },
+  "keywords": [
+    "astro-integration"
+  ],
   "exports": {
     ".": "./src/index.ts",
-    "./headers": "./src/headers.ts",
-    "./seo": "./src/seo.ts",
-    "./Web3Form.astro": "./src/components/Web3Form.astro"
+    "./Head.astro": "./src/seo/Head.astro",
+    "./Web3Form.astro": "./src/forms/Web3Form.astro",
+    "./seo": "./src/seo/index.ts",
+    "./content": "./src/content/fields.ts",
+    "./headers": "./src/headers/headers.ts"
   },
   "files": [
     "src",

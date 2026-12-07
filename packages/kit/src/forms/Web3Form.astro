@@ -4,7 +4,7 @@
  * hidden fields, a same-domain redirect after sending, a honeypot, and hCaptcha loaded only
  * when the form is near the screen or in use (~550KB, so pages don't pay for it up front).
  * The site supplies the fields and the submit button; field names become the labels in the
- * email. Needs `thirdParties: ["hcaptcha", "web3forms"]` in securityHeaders().
+ * email. Needs `headers: { thirdParties: ["hcaptcha", "web3forms"] }` in kit().
  *
  *   <Web3Form accessKey={site.forms.accessKey} redirect="/contact/thanks/" subject="New message">
  *     <label for="email">Email</label> <input id="email" name="email" type="email" required />

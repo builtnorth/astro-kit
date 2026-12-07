@@ -1,7 +1,7 @@
 /**
  * Finds the site's pages without a hand-kept list, so a new page is checked as soon as it's
  * linked or in the sitemap: crawls internal links from the home page and adds every URL in
- * /sitemap-index.xml (and the sitemaps it lists), plus the `noindex` pages from src/site.ts,
+ * /sitemap.xml, plus the `noindex` pages from src/site.ts,
  * which nothing links to (404, confirmations). Links to the live domain count as internal.
  */
 import type { APIRequestContext } from "@playwright/test";
@@ -26,17 +26,11 @@ function internalPath(href: string, from: string): string | undefined {
 const locs = (xml: string): string[] =>
   [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1] ?? "");
 
-/** Paths listed in /sitemap-index.xml and the sitemaps it points to. */
+/** Paths listed in /sitemap.xml. */
 export async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
-  const paths = new Set<string>();
-  const index = await request.get("/sitemap-index.xml");
-  if (!index.ok()) throw new Error(`/sitemap-index.xml returned ${index.status()}`);
-  for (const sitemap of locs(await index.text())) {
-    const res = await request.get(new URL(sitemap).pathname);
-    if (!res.ok()) throw new Error(`${sitemap} returned ${res.status()}`);
-    for (const loc of locs(await res.text())) paths.add(new URL(loc).pathname);
-  }
-  return [...paths].sort();
+  const res = await request.get("/sitemap.xml");
+  if (!res.ok()) throw new Error(`/sitemap.xml returned ${res.status()}`);
+  return [...new Set(locs(await res.text()).map((loc) => new URL(loc).pathname))].sort();
 }
 
 let found: Promise<string[]> | undefined;
