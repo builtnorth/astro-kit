@@ -1,0 +1,61 @@
+# Publishes @siratik/astro-kit to npm when a v* tag is pushed, with provenance, through npm
+# trusted publishing (no token: npm trusts this workflow in this repo). Then creates the GitHub
+# release from the version's CHANGELOG entry.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # arm64: pnpm-workspace.yaml installs arm64 native binaries only.
+    runs-on: ubuntu-24.04-arm
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+
+      - name: Tag matches the kit's version
+        run: |
+          version=$(node -p 'require("./packages/kit/package.json").version')
+          [ "$GITHUB_REF_NAME" = "v$version" ] || {
+            echo "Tag $GITHUB_REF_NAME doesn't match packages/kit version $version" >&2; exit 1; }
+          grep -q "^## $version" packages/kit/CHANGELOG.md || {
+            echo "CHANGELOG.md has no entry for $version" >&2; exit 1; }
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check && pnpm lint && pnpm test:kit
+      - run: sh scripts/pack-check.sh
+
+      - name: Publish to npm
+        working-directory: packages/kit
+        run: |
+          pnpm pack --pack-destination "$RUNNER_TEMP"
+          npm publish "$RUNNER_TEMP"/siratik-astro-kit-*.tgz --access public --provenance
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="$version" '$0 ~ "^## " v {on=1; next} /^## /{on=0} on' \
+            packages/kit/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"

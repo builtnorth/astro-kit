@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts a new site from this working copy: copies the starter (the last commit, not local
-# changes) without packages/kit, and pins the kit to its current release tag instead.
+# changes) without packages/kit, and installs the kit's current version from npm instead.
 #   sh scripts/new-site.sh ../dan-northern-site dan-northern
 # Run it on the Mac. Then follow "Starting a new site" in README.md.
 set -eu
@@ -15,20 +15,21 @@ esac
 root=$(git rev-parse --show-toplevel)
 version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$root/packages/kit/package.json")
 [ -n "$version" ] || { echo "Can't read the kit version from packages/kit/package.json." >&2; exit 1; }
-if ! git -C "$root" ls-remote --exit-code --tags origin "v$version" >/dev/null 2>&1; then
-  echo "Warning: tag v$version isn't on GitHub yet; the new site can't install the kit until it's released." >&2
+if ! curl -fsS -o /dev/null "https://registry.npmjs.org/@siratik%2fastro-kit/$version"; then
+  echo "Warning: @siratik/astro-kit $version isn't on npm yet; the new site can't install the kit until it's released." >&2
 fi
 
 mkdir -p "$target"
 git -C "$root" archive HEAD | tar -x -C "$target"
 cd "$target"
 sed "s/SITE_NAME/$name/g" scripts/site-README.md > README.md
-rm -rf packages pnpm-lock.yaml scripts/new-site.sh scripts/site-README.md
+rm -rf packages pnpm-lock.yaml scripts/new-site.sh scripts/site-README.md scripts/pack-check.sh \
+  .github/workflows/release.yml
 
-# The kit from its release, not the workspace.
+# The kit from npm, not the workspace.
 sed -i '' \
   -e "s|\"name\": \"astro-kit-working-copy\"|\"name\": \"$name\"|" \
-  -e "s|\"@siratik/astro-kit\": \"workspace:\*\"|\"@siratik/astro-kit\": \"github:builtnorth/astro-kit#v$version\&path:packages/kit\"|" \
+  -e "s|\"@siratik/astro-kit\": \"workspace:\*\"|\"@siratik/astro-kit\": \"^$version\"|" \
   -e '/"test:kit":/d' \
   -e 's| \&\& pnpm test:kit||' \
   package.json

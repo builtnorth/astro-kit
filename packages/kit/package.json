@@ -1,8 +1,11 @@
 {
   "name": "@siratik/astro-kit",
   "version": "0.2.0",
-  "description": "Siratik Astro Kit: security headers, the CSP nonce Worker, SEO (head, JSON-LD, robots.txt, sitemap, llms.txt, Markdown versions, IndexNow), the Web3Forms form and the deploy script, each turned on or off per site.",
-  "license": "UNLICENSED",
+  "description": "An Astro integration for static sites on Cloudflare: strict security headers, SEO head tags and JSON-LD, robots.txt, sitemap, IndexNow, llms.txt and Markdown versions, each turned on or off per site.",
+  "license": "MIT",
+  "author": "Built North",
+  "homepage": "https://github.com/builtnorth/astro-kit/tree/main/packages/kit#readme",
+  "bugs": "https://github.com/builtnorth/astro-kit/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/builtnorth/astro-kit.git",
@@ -13,7 +16,17 @@
     "node": ">=26.0.0"
   },
   "keywords": [
-    "astro-integration"
+    "astro-integration",
+    "astro-component",
+    "withastro",
+    "astro",
+    "seo",
+    "csp",
+    "security-headers",
+    "sitemap",
+    "indexnow",
+    "llms-txt",
+    "cloudflare"
   ],
   "exports": {
     ".": "./src/index.ts",
@@ -23,13 +36,40 @@
     "./content": "./src/content/fields.ts",
     "./headers": "./src/headers/headers.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true,
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./Head.astro": "./dist/seo/Head.astro",
+      "./Web3Form.astro": "./dist/forms/Web3Form.astro",
+      "./seo": {
+        "types": "./dist/seo/index.d.ts",
+        "default": "./dist/seo/index.js"
+      },
+      "./content": {
+        "types": "./dist/content/fields.d.ts",
+        "default": "./dist/content/fields.js"
+      },
+      "./headers": {
+        "types": "./dist/headers/headers.d.ts",
+        "default": "./dist/headers/headers.js"
+      }
+    }
+  },
   "files": [
-    "src",
+    "dist",
     "bin",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/copy-sources.ts",
+    "prepack": "pnpm build",
     "check": "tsc --noEmit",
     "test": "vitest run"
   },

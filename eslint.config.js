@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  { ignores: ["dist/", ".astro/", ".wrangler/", "node_modules/", "qa-report/", "tasks/"] },
+  { ignores: ["**/dist/", ".astro/", ".wrangler/", "node_modules/", "qa-report/", "tasks/"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   prettier,

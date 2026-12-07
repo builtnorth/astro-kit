@@ -16,8 +16,8 @@
     "format:check": "prettier --check .",
     "serve:dist": "wrangler dev --config dist/wrangler.jsonc --ip 0.0.0.0 --port 8787 --show-interactive-dev-session=false",
     "qa": "astro build && playwright test",
-    "verify": "pnpm check && pnpm lint && pnpm format:check && pnpm test:kit && pnpm qa",
-    "test:kit": "pnpm --filter @siratik/astro-kit check && pnpm --filter @siratik/astro-kit test"
+    "test:kit": "pnpm --filter @siratik/astro-kit check && pnpm --filter @siratik/astro-kit test",
+    "verify": "pnpm check && pnpm lint && pnpm format:check && pnpm test:kit && pnpm qa"
   },
   "dependencies": {
     "@siratik/astro-kit": "workspace:*",

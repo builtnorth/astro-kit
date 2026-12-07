@@ -24,7 +24,10 @@ const RESOLVED = `\0${VIRTUAL}`;
 /** What the deploy script needs from the build. Not served (see .assetsignore). */
 export const DEPLOY_FILE = ".siratik-deploy";
 
-const route = (path: string) => new URL(path, import.meta.url);
+/** The kit runs from its TypeScript source in the working copy and from compiled .js once
+ * published, so its own modules have whichever extension this file has. */
+const EXT = import.meta.url.endsWith(".ts") ? ".ts" : ".js";
+const route = (path: string) => new URL(`${path}${EXT}`, import.meta.url);
 
 export default function kit(input: KitOptions): AstroIntegration {
   const options: ResolvedOptions = resolveOptions(input);
@@ -47,13 +50,13 @@ export default function kit(input: KitOptions): AstroIntegration {
           },
         });
         if (options.robots)
-          injectRoute({ pattern: "/robots.txt", entrypoint: route("./robots/route.ts") });
+          injectRoute({ pattern: "/robots.txt", entrypoint: route("./robots/route") });
         if (options.markdown)
-          injectRoute({ pattern: "/[...path].md", entrypoint: route("./markdown/route.ts") });
+          injectRoute({ pattern: "/[...path].md", entrypoint: route("./markdown/route") });
         if (options.indexNow && options.indexNow.key)
           injectRoute({
             pattern: `/${options.indexNow.key}.txt`,
-            entrypoint: route("./indexnow/key-route.ts"),
+            entrypoint: route("./indexnow/key-route"),
           });
         if (options.indexNow && !options.indexNow.key)
           logger.warn(
@@ -97,7 +100,10 @@ export default function kit(input: KitOptions): AstroIntegration {
               options.headers,
             ),
           );
-          await copyFile(fileURLToPath(route("./headers/worker.ts")), join(root, "worker.ts"));
+          await copyFile(
+            fileURLToPath(new URL("./headers/worker.ts", import.meta.url)),
+            join(root, "worker.ts"),
+          );
           done.push(`_headers (${pages.length} pages)`, "worker.ts");
         }
         if (options.sitemap) {
