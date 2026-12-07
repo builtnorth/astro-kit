@@ -1,6 +1,7 @@
-# Publishes @siratik/astro-kit to npm when a v* tag is pushed, with provenance, through npm
-# trusted publishing (no token: npm trusts this workflow in this repo). Then creates the GitHub
-# release from the version's CHANGELOG entry.
+# Publishes @siratik/astro-kit to npm when a v* tag is pushed, with provenance, using the org's
+# NPM_TOKEN secret (as the org's packages do). Then creates the GitHub release from the
+# version's CHANGELOG entry. Its own workflow rather than the org's npm-package-release.yml: the
+# kit is a pnpm workspace package in packages/kit, published compiled through pnpm pack.
 name: Release
 
 on:
@@ -18,7 +19,6 @@ jobs:
   publish:
     # arm64: pnpm-workspace.yaml installs arm64 native binaries only.
     runs-on: ubuntu-24.04-arm
-    environment: npm
     permissions:
       contents: write
       id-token: write
@@ -46,7 +46,10 @@ jobs:
 
       - name: Publish to npm
         working-directory: packages/kit
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::NPM_TOKEN isn't available to this repo" >&2; exit 1; }
           pnpm pack --pack-destination "$RUNNER_TEMP"
           npm publish "$RUNNER_TEMP"/siratik-astro-kit-*.tgz --access public --provenance
 

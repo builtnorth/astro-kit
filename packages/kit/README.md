@@ -361,7 +361,6 @@ and `!` or `BREAKING CHANGE:` a major one (a minor one while the version is 0.x)
    release from the changelog entry
 5. Update the kit in each site, run its QA suite, deploy
 
-Publishing uses npm trusted publishing, so there's no npm token anywhere. Set up once: on
-npmjs.com, the package's Settings, Trusted Publisher, GitHub Actions: organisation `builtnorth`,
-repository `astro-kit`, workflow `release.yml`, environment `npm`. In the repo's GitHub settings,
-Environments, `npm`: add yourself as a required reviewer, so every publish waits for approval.
+Publishing uses the org's `NPM_TOKEN` Actions secret, like the org's other packages. The kit has
+its own workflow rather than the org's `npm-package-release.yml`, which expects an npm package at
+the repo root.
