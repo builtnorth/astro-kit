@@ -5,7 +5,7 @@ import {
   inlineScriptHashes,
   type Sources,
   type ThirdParty,
-} from "../src/headers.ts";
+} from "../src/headers/headers.ts";
 
 // Hashes worked out outside the code under test (openssl dgst -sha256 -binary | base64).
 const ALERT = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='"; // alert(1)

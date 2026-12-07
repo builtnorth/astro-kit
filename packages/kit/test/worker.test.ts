@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { headersFile } from "../src/headers.ts";
-import worker, { withNonce } from "../src/worker.ts";
+import { headersFile } from "../src/headers/headers.ts";
+import worker, { withNonce } from "../src/headers/worker.ts";
 
 const NONCE = "q2Vh8sJx0mRk3T1yZb7wLg==";
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; object-src 'none'";

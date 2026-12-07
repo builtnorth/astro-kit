@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createSeo, ldJson } from "../src/seo.ts";
+import { createSeo, ldJson } from "../src/seo/seo.ts";
 
 const site = {
   name: "Example Co",
   url: "https://example.com/",
   description: "We make examples.",
 };
+
+const LOGO = { url: "https://example.com/logo.png", width: 512, height: 512 };
 
 describe("ldJson", () => {
   // The output goes inside <script type="application/ld+json">: a raw "<" lets content close the
@@ -68,8 +70,11 @@ describe("createSeo", () => {
   // search results as facts about the business.
   it("leaves out what the site didn't give and fills the documented defaults", () => {
     const bare = createSeo(site);
-    const org = bare.organizationLd({ logoUrl: "https://example.com/logo.png" });
+    const org = bare.organizationLd({ logo: LOGO });
     expect(org["@type"]).toBe("Organization");
+    // Search engines read the logo's size from the ImageObject; a bare URL string loses it.
+    expect(org.logo).toEqual({ "@type": "ImageObject", ...LOGO });
+    expect(org.image).toBe(LOGO.url);
     expect(org).not.toHaveProperty("email");
     expect(org).not.toHaveProperty("sameAs");
     expect(bare.websiteLd().inLanguage).toBe("en-US");
@@ -94,14 +99,9 @@ describe("createSeo", () => {
       email: "hi@example.com",
       social: [{ href: "https://social.example/example" }],
       language: "fr-CA",
+      organizationType: "LocalBusiness",
     });
-    expect(
-      full.organizationLd({
-        logoUrl: "https://example.com/logo.png",
-        type: "LocalBusiness",
-        extra: { telephone: "+1-555-0100" },
-      }),
-    ).toMatchObject({
+    expect(full.organizationLd({ logo: LOGO, extra: { telephone: "+1-555-0100" } })).toMatchObject({
       "@type": "LocalBusiness",
       email: "hi@example.com",
       sameAs: ["https://social.example/example"],
@@ -117,7 +117,7 @@ describe("createSeo", () => {
   it("throws for a path that would leave the live origin and resolves plain paths on it", () => {
     const seo = createSeo(site);
     for (const path of ["//blog/post", "https://other.example/x", "/\\evil.com"]) {
-      expect(() => seo.abs(path), path).toThrow(/is not a path on/);
+      expect(() => seo.abs(path), path).toThrow(/^@siratik\/astro-kit seo: .*is not a path on/);
     }
     expect(seo.abs("/a/")).toBe("https://example.com/a/");
     expect(seo.abs("a/")).toBe("https://example.com/a/");
