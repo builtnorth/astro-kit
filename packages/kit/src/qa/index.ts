@@ -6,7 +6,8 @@
  *   // qa/kit.spec.ts
  *   kitQa({ origin: site.url, noindex });
  *
- * A site adds its own checks as more *.spec.ts files in qa/.
+ * Form checks cover kit Form markup only (action, honeypot, optional captcha CSP), not which
+ * product the site posts to. A site adds its own checks as more *.spec.ts files in qa/.
  */
 import { formTests } from "./forms.ts";
 import { crawler } from "./pages.ts";

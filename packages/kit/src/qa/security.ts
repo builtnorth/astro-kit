@@ -79,35 +79,43 @@ export function securityTests(pages: Pages, o: { origin: string }): void {
     }
   });
 
-  // hCaptcha loads only once a form is near the screen or in use, so a plain page load misses
+  // Captcha loads only once a form is near the screen or in use, so a plain page load misses
   // anything its script, frames or styles need from the policy.
-  test("forms raise no CSP violation once hCaptcha has loaded", async ({
+  test("forms with a captcha raise no CSP violation once it has loaded", async ({
     page,
     request,
   }, testInfo) => {
     test.setTimeout(120_000);
-    // Never send anything to Web3Forms from a test.
     await page.route("https://api.web3forms.com/**", (route) => route.abort());
+    await page.route(/\/submit\/?$/, (route) => route.abort());
     const violations = await watchCsp(page);
     let formPages = 0;
     for (const path of await pages(request)) {
       await page.goto(path, { waitUntil: "load" });
-      const field = page
-        .locator("form[data-web3form] :is(input, textarea, select):visible")
-        .first();
+      const form = page.locator("form[data-kit-form][data-captcha]").first();
+      if (!(await form.count())) {
+        await violations();
+        continue;
+      }
+      const field = form.locator(":is(input, textarea, select):visible").first();
       if (!(await field.count())) {
-        await violations(); // pages without a form are the other test's job
+        await violations();
         continue;
       }
       formPages++;
       await field.focus();
+      const kind = await form.getAttribute("data-captcha");
+      const frame =
+        kind === "turnstile"
+          ? form.locator('iframe[src*="challenges.cloudflare.com"]').first()
+          : form.locator('iframe[src*="hcaptcha"]').first();
       await expect(
-        page.locator('form[data-web3form] iframe[src*="hcaptcha"]').first(),
-        `${path} at ${testInfo.project.name}: hCaptcha frame never appeared`,
+        frame,
+        `${path} at ${testInfo.project.name}: ${kind} frame never appeared`,
       ).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState("networkidle");
       expect.soft(await violations(), `${path} at ${testInfo.project.name}`).toEqual([]);
     }
-    test.skip(formPages === 0, "no page has a Web3Forms form (form[data-web3form])");
+    test.skip(formPages === 0, "no page has a kit form with a captcha");
   });
 }

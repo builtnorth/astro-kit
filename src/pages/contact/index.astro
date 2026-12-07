@@ -1,11 +1,20 @@
 ---
-import Web3Form from "@siratik/astro-kit/Web3Form.astro";
+/**
+ * Contact form. This site posts to Web3Forms with hCaptcha; that choice lives here, not in
+ * the kit. The kit only supplies Form (action, honeypot, optional captcha widget).
+ */
+import Form from "@siratik/astro-kit/Form.astro";
 import Base from "../../layouts/Base.astro";
 import PageHeader from "../../components/PageHeader.astro";
 import { site } from "../../site.ts";
 
 const title = "Contact";
 const description = `Get in touch with ${site.name}. Send a message and we'll reply by email, usually within one business day.`;
+
+if (!Astro.site) throw new Error("contact: set `site` in astro.config for the redirect URL");
+const redirect = new URL("/contact/thanks/", Astro.site).href;
+// Web3Forms free plan: shared hCaptcha site key.
+const hcaptchaSiteKey = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";
 ---
 
 <Base {title} {description} path="/contact/" crumbs={[{ name: title, path: "/contact/" }]}>
@@ -15,12 +24,17 @@ const description = `Get in touch with ${site.name}. Send a message and we'll re
   />
   <section class="section">
     <div class="container contact">
-      <Web3Form
+      <Form
         class="form"
-        accessKey={site.forms.accessKey}
-        redirect="/contact/thanks/"
-        subject={`New message | ${site.name} website`}
-        fromName={`${site.name} website`}
+        action="https://api.web3forms.com/submit"
+        honeypot="botcheck"
+        captcha={{ type: "hcaptcha", siteKey: hcaptchaSiteKey }}
+        hidden={{
+          access_key: site.forms.accessKey,
+          subject: `New message | ${site.name} website`,
+          from_name: `${site.name} website`,
+          redirect,
+        }}
       >
         <div class="field">
           <label for="name">
@@ -53,7 +67,7 @@ const description = `Get in touch with ${site.name}. Send a message and we'll re
         <button slot="submit" class="btn btn-lg" type="submit">
           Send message
         </button>
-      </Web3Form>
+      </Form>
       <aside class="contact-aside">
         <h2>Prefer email?</h2>
         <p>

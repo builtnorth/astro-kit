@@ -60,11 +60,20 @@ export const THIRD_PARTIES = {
     "connect-src": HCAPTCHA,
     "frame-src": HCAPTCHA,
   },
+  /** Cloudflare Turnstile on forms. */
+  turnstile: {
+    "script-src": ["https://challenges.cloudflare.com"],
+    "frame-src": ["https://challenges.cloudflare.com"],
+    "connect-src": ["https://challenges.cloudflare.com"],
+  },
   /** Calendly booking frame. */
   calendly: {
     "frame-src": ["https://calendly.com"],
   },
-  /** Web3Forms as a form target (it redirects back here, or shows its own page on errors). */
+  /**
+   * Web3Forms as a form-action target when a site posts there. The form component does not
+   * know about Web3Forms; this only opens the CSP for sites that choose that endpoint.
+   */
   web3forms: {
     "form-action": ["https://api.web3forms.com", "https://web3forms.com"],
   },

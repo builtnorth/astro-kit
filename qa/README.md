@@ -7,7 +7,7 @@ The checks come from the kit (`@siratik/astro-kit/qa`): `kit.spec.ts` registers 
 site's live URL and its `noindex` pages from `src/site.ts`, and `playwright.config.ts` uses the
 kit's config. They cover the Content-Security-Policy and its per-request nonce, CSP violations
 on every page (hCaptcha included), `X-Robots-Tag: noindex` off the live host, and every
-Web3Forms form. The form checks skip on a site with no form.
+kit Form (`form[data-kit-form]`). The form checks skip on a site with no form.
 
 They run against the built site served by Cloudflare's own runtime (wrangler, with the real
 `_headers`, nonce Worker, redirects and 404 page), at 390px and 1440px wide. Pages are found

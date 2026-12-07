@@ -1,9 +1,10 @@
 # SITE_NAME
 
 Started from the [astro-kit](https://github.com/builtnorth/astro-kit) working copy. Shared
-plumbing (security headers, SEO head tags, robots.txt, sitemap, IndexNow, the Web3Forms form,
-the deploy script) comes from `@siratik/astro-kit`, pinned in `package.json` and set up with
-`kit()` in `astro.config.ts`. Fix shared things in the
+plumbing (security headers, SEO head tags, robots.txt, sitemap, IndexNow, the shared `Form`
+shell, the deploy script) comes from `@siratik/astro-kit`, pinned in `package.json` and set up
+with `kit()` in `astro.config.ts`. Which form endpoint a site uses is that site's code. Fix
+shared things in the
 working copy and release them; don't patch them here. The rules for agents are in
 [AGENTS.md](AGENTS.md).
 
@@ -38,8 +39,8 @@ To update the kit: read its CHANGELOG, run
 6. If the old site still shows on the local network, it's the AdGuard cache (it keeps old NS
    records for up to an hour): clear it in AdGuard (Settings, DNS settings, Clear cache), or
    wait.
-7. Test every form in a real browser: the email arrives, the redirect works, the captcha
-   shows. Web3Forms refuses server-side test calls on the free plan.
+7. Test every form in a real browser: the email arrives, success UX works, the captcha shows
+   if you use one.
 8. Check SPF, DKIM and DMARC records exist for the domain's email.
 9. Security, Bots: check "Block AI bots" (on by default for new domains) and which crawlers it
    blocks; robots.txt can't let in a crawler Cloudflare blocks.

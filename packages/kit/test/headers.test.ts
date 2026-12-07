@@ -11,7 +11,13 @@ import {
 const ALERT = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='"; // alert(1)
 const LOG = "'sha256-3xqCEfNrbhQLAZy5uSLzJ9hNthXm1py/K8hqI37Cvoc='"; // console.log("a")
 
-const ALL: ThirdParty[] = ["cloudflare-analytics", "hcaptcha", "calendly", "web3forms"];
+const ALL: ThirdParty[] = [
+  "cloudflare-analytics",
+  "hcaptcha",
+  "turnstile",
+  "calendly",
+  "web3forms",
+];
 
 const BASE_POLICY =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -81,12 +87,14 @@ describe("contentSecurityPolicy", () => {
   // A preset that opens more than its own hosts widens every site that uses it.
   it("adds only each third party's own sources", () => {
     const hc = ["https://*.hcaptcha.com", "https://hcaptcha.com"];
+    const cf = ["https://challenges.cloudflare.com"];
     const expected: Record<ThirdParty, Record<string, string[]>> = {
       "cloudflare-analytics": {
         "script-src": ["https://static.cloudflareinsights.com"],
         "connect-src": ["https://cloudflareinsights.com"],
       },
       hcaptcha: { "script-src": hc, "style-src": hc, "connect-src": hc, "frame-src": hc },
+      turnstile: { "script-src": cf, "frame-src": cf, "connect-src": cf },
       calendly: { "frame-src": ["https://calendly.com"] },
       web3forms: { "form-action": ["https://api.web3forms.com", "https://web3forms.com"] },
     };
@@ -96,15 +104,15 @@ describe("contentSecurityPolicy", () => {
   });
 
   // brand-standard's live policy was hard-coded before the kit; moving to the kit must not
-  // widen or narrow it.
-  it("matches brand-standard's live policy with all four third parties", () => {
+  // widen or narrow it (plus turnstile for sites that use that captcha).
+  it("matches brand-standard's live policy with all five third parties", () => {
     const brandStandard =
       "default-src 'self'; " +
-      `script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://static.cloudflareinsights.com ${ALERT}; ` +
+      `script-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://static.cloudflareinsights.com ${ALERT}; ` +
       "style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; " +
       "img-src 'self' data: blob:; font-src 'self'; " +
-      "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://cloudflareinsights.com; " +
-      "frame-src https://hcaptcha.com https://*.hcaptcha.com https://calendly.com; " +
+      "connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://cloudflareinsights.com; " +
+      "frame-src https://hcaptcha.com https://*.hcaptcha.com https://challenges.cloudflare.com https://calendly.com; " +
       "object-src 'none'; base-uri 'self'; " +
       "form-action 'self' https://api.web3forms.com https://web3forms.com; " +
       "frame-ancestors 'none'; upgrade-insecure-requests";
@@ -203,10 +211,10 @@ describe("headersFile", () => {
   });
 
   // Cloudflare drops _headers lines of 2000 characters or more, which would lose the whole CSP.
-  it("keeps a realistic site (ten inline scripts, all four third parties) under 2000 characters", () => {
+  it("keeps a realistic site (ten inline scripts, all five third parties) under 2000 characters", () => {
     const pages = Array.from({ length: 10 }, (_, i) => `<script>window.s${i}=${i}</script>`);
     const file = headersFile(pages, { thirdParties: ALL });
-    expect(parse(cspLine(file)).get("script-src")).toHaveLength(14);
+    expect(parse(cspLine(file)).get("script-src")).toHaveLength(15);
     for (const line of file.split("\n")) expect(line.length).toBeLessThan(2000);
   });
 

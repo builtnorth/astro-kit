@@ -26,9 +26,9 @@ export const site = {
   email: "hello@example.com",
   social: [] as { label: string; href: string }[],
   /**
-   * Web3Forms (free plan). The access key is public by design: it's in the page's HTML and
-   * only says which inbox gets the email. Set per site, then turn on hCaptcha for the key in
-   * the Web3Forms dashboard.
+   * This starter's contact form posts to Web3Forms (site choice, not the kit's). The access
+   * key is public by design. Set per site; turn on hCaptcha for the key in the Web3Forms
+   * dashboard.
    */
   forms: {
     accessKey: "00000000-0000-0000-0000-000000000000",

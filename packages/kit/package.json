@@ -31,7 +31,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./Head.astro": "./src/seo/Head.astro",
-    "./Web3Form.astro": "./src/forms/Web3Form.astro",
+    "./Form.astro": "./src/forms/Form.astro",
     "./seo": "./src/seo/index.ts",
     "./content": "./src/content/fields.ts",
     "./headers": "./src/headers/headers.ts",
@@ -46,7 +46,7 @@
         "default": "./dist/index.js"
       },
       "./Head.astro": "./dist/seo/Head.astro",
-      "./Web3Form.astro": "./dist/forms/Web3Form.astro",
+      "./Form.astro": "./dist/forms/Form.astro",
       "./seo": {
         "types": "./dist/seo/index.d.ts",
         "default": "./dist/seo/index.js"

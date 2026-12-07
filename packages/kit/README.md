@@ -110,8 +110,9 @@ headers: {
 }
 ```
 
-Third parties: `cloudflare-analytics`, `hcaptcha`, `calendly`, `web3forms`. Add a new one to
-`src/headers/headers.ts`, not in a site, when a second site needs it.
+Third parties: `cloudflare-analytics`, `hcaptcha`, `turnstile`, `calendly`, `web3forms`.
+`web3forms` only opens `form-action` for sites that post there; the form component does not
+know about it. Add a new preset to `src/headers/headers.ts` when a second site needs it.
 
 The build fails rather than writing a broken policy if a source contains anything that could
 break out of the policy (spaces, `;`, quotes), or if the CSP line reaches 2000 characters
@@ -271,8 +272,8 @@ verification in Search Console where you control the domain; it survives a redes
 The checks every site needs run against the built site in Cloudflare's own runtime (wrangler
 with the real `_headers`, Worker and redirects), at a phone and a desktop width: every page,
 404 included, gets a CSP with a fresh nonce per request; no page or form (hCaptcha loaded)
-triggers a CSP violation; every Web3Forms form posts to Web3Forms, redirects back to the site and
-hides its honeypot (skipped when a site has no form); and off the live host, everything is
+triggers a CSP violation; every kit form has an action and a hidden honeypot (and captcha CSP
+when a captcha is set; skipped when a site has no form); and off the live host, everything is
 noindex. Pages are found by crawling from the home page and reading the sitemap, plus the
 `noindex` pages nothing links to.
 
@@ -356,35 +357,41 @@ const posts = defineCollection({
 `title`, `description` (50 to 160 characters, no placeholder text), `published`, `updated`,
 `image`, `imageAlt`, `draft` and `faq` (`{ question, answer }[]`).
 
-## Forms (Web3Forms)
+## Forms
 
-`Web3Form` posts to Web3Forms (free plan) and brings what every form needs: the hidden
-fields, a same-domain redirect, a honeypot, and hCaptcha loaded only when the form is near the
-screen or in use. The site supplies the fields and the button, styled its own way.
+`Form` is shared plumbing only: it posts to the `action` you pass, adds a honeypot, and can
+show a captcha widget. The kit does not choose the form product, the captcha product, or what
+happens after submit (redirect, same-page message, …). That all lives in the site.
 
 ```astro
 ---
-import Web3Form from "@siratik/astro-kit/Web3Form.astro";
-import { site } from "../site.ts";
+import Form from "@siratik/astro-kit/Form.astro";
 ---
 
-<Web3Form accessKey={site.forms.accessKey} redirect="/contact/thanks/" subject="New message">
+<Form
+  action="https://api.web3forms.com/submit"
+  honeypot="botcheck"
+  captcha={{ type: "hcaptcha", siteKey: "…" }}
+  hidden={{ access_key: "…", subject: "New message", redirect: "https://example.com/thanks/" }}
+>
   <label for="email">Email</label>
   <input id="email" name="email" type="email" autocomplete="email" required />
   <button slot="submit" class="btn" type="submit">
     Send
   </button>
-</Web3Form>
+</Form>
 ```
 
-- Turn on `headers: { thirdParties: ["hcaptcha", "web3forms"] }`.
-- In the Web3Forms dashboard, turn on hCaptcha for the access key. Free plans must use the
-  shared site key, which is the default.
-- The build fails if `redirect` leaves the site (the free plan only redirects within the site,
-  and an outside URL would be an open redirect) or a key isn't a key.
-- Field names become the labels in the email. The free plan has no file uploads.
-- Test every form in a real browser before launch: Web3Forms refuses server-side test calls on
-  the free plan.
+| Prop       | Notes                                                                  |
+| ---------- | ---------------------------------------------------------------------- |
+| `action`   | Required. Any endpoint the site uses                                   |
+| `hidden`   | Optional map of hidden fields that endpoint needs                      |
+| `captcha`  | Optional `{ type: "hcaptcha" \| "turnstile", siteKey }`; omit for none |
+| `honeypot` | Field name; default `botcheck`                                         |
+
+Allow the CSP sources for whatever this site actually uses, e.g.
+`headers: { thirdParties: ["hcaptcha", "web3forms"] }` or `turnstile`, via `kit()`. Captcha
+scripts load only when the form is near the screen or in use.
 
 ## Deploy
 
@@ -428,7 +435,7 @@ command).
 | `src/robots/`, `src/sitemap/`, `src/llms/`, `src/markdown/`, `src/indexnow/`, `src/links/`, `src/redirects/`, `src/icons/`, `src/security-txt/` | One feature each: its generator or check, and its route where it has one |
 | `src/qa/`                                                                                                                                       | The shared Playwright QA suite and its config                            |
 | `src/content/`                                                                                                                                  | Shared collection fields                                                 |
-| `src/forms/`                                                                                                                                    | `Web3Form.astro`                                                         |
+| `src/forms/`                                                                                                                                    | `Form.astro` (endpoint-agnostic shell)                                   |
 | `bin/`                                                                                                                                          | `deploy-site.sh` and `indexnow.sh`, run on the Mac                       |
 
 A feature's logic is a plain function with no Astro imports, so it's tested on its own; its route

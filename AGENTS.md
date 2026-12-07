@@ -36,11 +36,11 @@ entirely by agents, so follow them without being reminded.
 
 - The CSP comes from `kit({ headers })` in `astro.config.ts`. Turn on only the third
   parties a page needs; add sources there, never by loosening the policy elsewhere.
-- No third-party scripts beyond what a page needs. hCaptcha loads only near a form (the kit's
-  `Web3Form` does this).
-- Forms use Web3Forms (free plan). Never Google or Cloudflare for forms.
-- Never put keys, tokens or passwords in the repo. The Web3Forms access key is the one public
-  exception (it's in the page by design).
+- No third-party scripts beyond what a page needs. Captcha scripts load only near a form
+  (the kit's `Form` does this when the site passes `captcha`).
+- Forms: the kit's `Form` is plumbing only (action, honeypot, optional captcha). Which
+  endpoint and captcha a site uses is that site's choice. Never put secrets in the repo;
+  public form keys that belong in the HTML are the exception.
 
 ## Commits
 

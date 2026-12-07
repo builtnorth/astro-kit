@@ -1,44 +1,39 @@
 /**
- * Every Web3Forms form must send messages to Web3Forms and bring people back to this site, and
- * its honeypot must stay out of reach of people: a person who ticks it has their message
- * silently dropped. Nothing is ever submitted.
+ * Every kit form posts somewhere, has a method of post, and keeps its honeypot out of reach.
+ * Which endpoint or captcha the site chose is not the kit's concern. Nothing is submitted.
  */
 import { expect, test } from "@playwright/test";
 import type { Pages } from "./pages.ts";
 
 export function formTests(pages: Pages, o: { origin: string }): void {
-  test("every Web3Forms form posts to Web3Forms, redirects back here and hides its honeypot", async ({
-    page,
-    request,
-  }, testInfo) => {
+  test("every kit form posts, and hides its honeypot", async ({ page, request }, testInfo) => {
+    // Do not hit live form endpoints from QA.
+    await page.route(/\/submit\/?$/, (route) => route.abort());
     await page.route("https://api.web3forms.com/**", (route) => route.abort());
+
     let forms = 0;
     for (const path of await pages(request)) {
       await page.goto(path);
-      for (const form of await page.locator("form[data-web3form]").all()) {
+      for (const form of await page.locator("form[data-kit-form]").all()) {
         forms++;
         const where = `${path} at ${testInfo.project.name}, form ${forms}`;
-        expect
-          .soft(await form.getAttribute("action"), `${where}: action`)
-          .toBe("https://api.web3forms.com/submit");
+        const action = await form.getAttribute("action");
+        expect.soft(action?.trim(), `${where}: action`).toBeTruthy();
         expect.soft(await form.getAttribute("method"), `${where}: method`).toBe("post");
-        expect
-          .soft(await form.locator('input[name="access_key"]').inputValue(), `${where}: access_key`)
-          .toMatch(/\S/);
 
-        // An outside redirect would be an open redirect (and the free plan refuses it).
+        // If the site put a redirect hidden field, it must stay on this site.
         const redirect = form.locator('input[type="hidden"][name="redirect"]');
-        expect.soft(await redirect.count(), `${where}: hidden redirect input`).toBe(1);
-        const target = (await redirect.count()) ? await redirect.inputValue() : "";
-        expect
-          .soft(URL.canParse(target) && new URL(target).origin, `${where}: redirect "${target}"`)
-          .toBe(new URL(o.origin).origin);
+        if ((await redirect.count()) === 1) {
+          const target = await redirect.inputValue();
+          expect
+            .soft(URL.canParse(target) && new URL(target).origin, `${where}: redirect "${target}"`)
+            .toBe(new URL(o.origin).origin);
+        }
 
-        const honeypot = form.locator('input[name="botcheck"]');
+        const honeypot = form.locator(".kit-form-honeypot input");
         expect.soft(await honeypot.count(), `${where}: honeypot input`).toBe(1);
         if (!(await honeypot.count())) continue;
         const reach = await honeypot.evaluate((input) => {
-          // Area left after every ancestor that clips its overflow, or 0 if anything hides it.
           let rect = input.getBoundingClientRect();
           let [left, top, right, bottom] = [rect.left, rect.top, rect.right, rect.bottom];
           for (let el: Element | null = input; el; el = el.parentElement) {
@@ -67,6 +62,6 @@ export function formTests(pages: Pages, o: { origin: string }): void {
         expect.soft(reach.announced, `${where}: honeypot is exposed to screen readers`).toBe(false);
       }
     }
-    test.skip(forms === 0, "no page has a Web3Forms form (form[data-web3form])");
+    test.skip(forms === 0, "no page has a kit form (form[data-kit-form])");
   });
 }

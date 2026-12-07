@@ -1,0 +1,98 @@
+---
+/**
+ * Shared form plumbing: posts to whatever endpoint the site sets, with a honeypot and an
+ * optional captcha. The kit does not know which form product or captcha product the site uses
+ * beyond loading the widget the site asks for. Success UX (redirect, same-page message, …)
+ * is the site's job — pass a redirect URL in `hidden` only if that endpoint needs it.
+ *
+ *   <Form action="https://example-forms.example/submit" hidden={{ key: "…" }} captcha={{ type: "hcaptcha", siteKey: "…" }}>
+ *     <label for="email">Email</label>
+ *     <input id="email" name="email" type="email" required />
+ *     <button slot="submit" type="submit">Send</button>
+ *   </Form>
+ */
+import type { HTMLAttributes } from "astro/types";
+
+type Captcha = { type: "hcaptcha" | "turnstile"; siteKey: string };
+
+interface Props extends Omit<HTMLAttributes<"form">, "action" | "method"> {
+  /** Where the form posts. The site chooses the product. */
+  action: string;
+  /** Extra hidden fields the endpoint needs (keys, subject, redirect, …). */
+  hidden?: Record<string, string>;
+  /** Captcha widget to show, or omit for none. Site must allow its CSP sources in kit(). */
+  captcha?: Captcha;
+  /**
+   * Honeypot field name. Default "botcheck". Some endpoints expect a specific name; set it
+   * here. The control stays out of sight and out of the tab order.
+   */
+  honeypot?: string;
+}
+
+const { action, hidden = {}, captcha, honeypot = "botcheck", ...attrs } = Astro.props;
+
+if (!action.trim()) throw new Error("@siratik/astro-kit Form: action is required");
+if (captcha && !captcha.siteKey.trim())
+  throw new Error("@siratik/astro-kit Form: captcha.siteKey is required when captcha is set");
+
+const honeypotId = `${attrs.id ?? "form"}-${honeypot}`;
+const captchaScript =
+  captcha?.type === "hcaptcha"
+    ? "https://js.hcaptcha.com/1/api.js?recaptchacompat=off"
+    : captcha?.type === "turnstile"
+      ? "https://challenges.cloudflare.com/turnstile/v0/api.js"
+      : undefined;
+---
+
+<form
+  {...attrs}
+  action={action}
+  method="post"
+  accept-charset="UTF-8"
+  data-kit-form
+  data-captcha={captcha?.type}
+>
+  {Object.entries(hidden).map(([name, value]) => (
+    <input type="hidden" name={name} value={value} />
+  ))}
+  <slot />
+  <div class="kit-form-honeypot" aria-hidden="true">
+    <label for={honeypotId}>Leave this unticked</label>
+    <input id={honeypotId} name={honeypot} type="checkbox" tabindex="-1" autocomplete="off" />
+  </div>
+  {captcha?.type === "hcaptcha" && <div class="h-captcha" data-sitekey={captcha.siteKey}></div>}
+  {captcha?.type === "turnstile" && <div class="cf-turnstile" data-sitekey={captcha.siteKey}></div>}
+  <slot name="submit" />
+</form>
+
+{captchaScript && <script define:vars={{ captchaScript }}>
+  let loaded = false;
+  const io = new IntersectionObserver(
+    (entries) => entries.some((e) => e.isIntersecting) && load(),
+    { rootMargin: "400px" },
+  );
+  function load() {
+    if (loaded) return;
+    loaded = true;
+    io.disconnect();
+    const s = document.createElement("script");
+    s.src = captchaScript;
+    s.async = true;
+    document.head.append(s);
+  }
+  for (const form of document.querySelectorAll("form[data-kit-form][data-captcha]")) {
+    io.observe(form);
+    form.addEventListener("focusin", load, { once: true });
+  }
+</script>}
+
+<style>
+  .kit-form-honeypot {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

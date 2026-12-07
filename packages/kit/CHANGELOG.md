@@ -51,6 +51,9 @@ on or off. 0.1.0 was never released, so no site needs to migrate.
 - `verification`: Search Console and Bing Webmaster Tools tags.
 - `@siratik/astro-kit/qa`: the shared Playwright QA suite (CSP and nonce, forms, preview
   noindex) and its config.
+- `Form.astro`: endpoint-agnostic form shell (action, honeypot, optional hCaptcha/Turnstile).
+  `Web3Form.astro` is removed; which form product a site uses lives in the site.
+- CSP preset `turnstile` for sites that use Cloudflare Turnstile.
 
 ## 0.1.0 (never released)
 

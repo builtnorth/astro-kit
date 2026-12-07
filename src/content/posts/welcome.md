@@ -11,7 +11,7 @@ This post shows how a content collection renders. Each post is a Markdown file i
 
 - Static pages served by Cloudflare, with a strict security policy
 - Meta tags, link previews and structured data on every page
-- A contact form through Web3Forms, with hCaptcha loaded only when it's needed
+- A contact form (this starter uses Web3Forms + hCaptcha; the kit Form is endpoint-agnostic)
 - A QA suite that checks accessibility, contrast, the security policy and links
 
 Replace this post with the site's own, or delete the collection if the site has no posts.
