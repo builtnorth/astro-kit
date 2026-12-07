@@ -1,6 +1,6 @@
 // Cloudflare Workers config. It sits in the built site's root on the `site` branch, so Workers
 // Builds only uploads the files (no build). See scripts/deploy-site.sh. worker.ts (copied in by
-// the kit's securityHeaders integration) adds a per-request CSP nonce to HTML pages; hashed
+// the kit, when its headers feature is on) adds a per-request CSP nonce to HTML pages; hashed
 // files and icons skip it and are served straight from the static assets.
 {
   // Change for each site: the Worker's name in Cloudflare.

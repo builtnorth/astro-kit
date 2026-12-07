@@ -28,7 +28,7 @@ rm -rf packages pnpm-lock.yaml scripts/new-site.sh scripts/site-README.md
 # The kit from its release, not the workspace.
 sed -i '' \
   -e "s|\"name\": \"astro-kit-working-copy\"|\"name\": \"$name\"|" \
-  -e "s|\"@builtnorth/astro-kit\": \"workspace:\*\"|\"@builtnorth/astro-kit\": \"github:builtnorth/astro-kit#v$version\&path:packages/kit\"|" \
+  -e "s|\"@siratik/astro-kit\": \"workspace:\*\"|\"@siratik/astro-kit\": \"github:builtnorth/astro-kit#v$version\&path:packages/kit\"|" \
   -e '/"test:kit":/d' \
   -e 's| \&\& pnpm test:kit||' \
   package.json
@@ -37,5 +37,5 @@ sed -i '' -e "s|^name: astro-kit$|name: $name|" -e "s|astro-kit.orb.local|$name.
 sed -i '' -e "s|\"name\": \"astro-starter\"|\"name\": \"$name\"|" public/wrangler.jsonc
 
 git init -q -b main
-echo "Created $target ($name) with @builtnorth/astro-kit v$version."
+echo "Created $target ($name) with @siratik/astro-kit v$version."
 echo "Next: README.md, \"Starting a new site\"."

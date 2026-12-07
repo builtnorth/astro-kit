@@ -3,13 +3,13 @@
 The working copy for Built North's Astro sites. All edits to the shared code happen here, and
 releases are made from here. The repo is also the starter site, which runs the kit from source.
 
-| Folder                                    | What's there                                                                                                                                 |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/kit/`](packages/kit/README.md) | `@builtnorth/astro-kit`: security headers, the CSP nonce Worker, SEO helpers, the Web3Forms form, the deploy script. Sites install releases. |
-| `src/`, `public/`                         | The starter site: layout, header, footer, card, sample pages, a posts collection, contact form, 404 and confirmation pages.                  |
-| `qa/`                                     | The QA suite, run before anything is called done (see [qa/README.md](qa/README.md)).                                                         |
-| `scripts/`                                | `new-site.sh` (start a site from this copy), `deploy-site.sh` (publish to Cloudflare).                                                       |
-| `AGENTS.md`                               | The rules every agent follows, here and in every site started from here.                                                                     |
+| Folder                                    | What's there                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`packages/kit/`](packages/kit/README.md) | `@siratik/astro-kit`: one `kit()` integration with security headers, SEO head tags, robots.txt, sitemap, IndexNow, opt-in llms.txt and Markdown versions; the Web3Forms form; the deploy script. Sites install releases. |
+| `src/`, `public/`                         | The starter site: layout, header, footer, card, sample pages, a posts collection, contact form, 404 and confirmation pages.                                                                                              |
+| `qa/`                                     | The QA suite, run before anything is called done (see [qa/README.md](qa/README.md)).                                                                                                                                     |
+| `scripts/`                                | `new-site.sh` (start a site from this copy), `deploy-site.sh` (publish to Cloudflare).                                                                                                                                   |
+| `AGENTS.md`                               | The rules every agent follows, here and in every site started from here.                                                                                                                                                 |
 
 ## Commands
 
@@ -32,6 +32,8 @@ Everything runs in Docker; nothing needs Node or pnpm on the Mac.
    `packages/kit`, and pins the kit to its release tag.
 3. In the new folder:
    - `src/site.ts`: name, URL, description, email, menus, the Web3Forms access key
+   - `astro.config.ts`: the kit's features for this site, and an IndexNow key
+     (`openssl rand -hex 16`)
    - `src/styles/tokens.css`: the site's colours and fonts (keep body text at 5:1 or more)
    - `public/` icons and `src/assets/` logo and share image (the starter's are placeholders)
    - `compose.yaml`: a free port instead of 4321

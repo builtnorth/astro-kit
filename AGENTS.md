@@ -34,7 +34,7 @@ entirely by agents, so follow them without being reminded.
 
 ## Security and third parties
 
-- The CSP comes from `securityHeaders()` in `astro.config.ts`. Turn on only the third
+- The CSP comes from `kit({ headers })` in `astro.config.ts`. Turn on only the third
   parties a page needs; add sources there, never by loosening the policy elsewhere.
 - No third-party scripts beyond what a page needs. hCaptcha loads only near a form (the kit's
   `Web3Form` does this).
