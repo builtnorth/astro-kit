@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { indexable, readPage, readPages } from "../src/build/pages.ts";
+import { indexable, readFiles, readPage, readPages, served } from "../src/build/pages.ts";
 
 describe("readPage", () => {
   // These values go into sitemap.xml and llms.txt as-is: a value left encoded is published
@@ -72,8 +72,31 @@ describe("readPages and indexable", () => {
         "index.html",
       ]);
       expect(indexable(pages).map((p) => p.file)).toEqual(["b/c/index.html", "index.html"]);
+
+      // The link and redirect checks compare URL paths with these, so the format must match.
+      for (const r of [root, `${root}/`]) {
+        await mkdir(join(root, ".well-known"));
+        await writeFile(join(root, ".well-known", "security.txt"), "x");
+        expect([...(await readFiles(r))].sort(), r).toEqual(
+          [...Object.keys(files), ".well-known/security.txt"].sort(),
+        );
+        await rm(join(root, ".well-known"), { recursive: true });
+      }
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("served", () => {
+  it("serves /x/ from x/index.html and /x.txt from x.txt, nothing else", () => {
+    const files = new Set(["index.html", "about/index.html", "llms.txt"]);
+    expect(served("/", files)).toBe(true);
+    expect(served("/about/", files)).toBe(true);
+    expect(served("/llms.txt", files)).toBe(true);
+    expect(served("/about", files)).toBe(false);
+    expect(served("/llms.txt/", files)).toBe(false);
+    expect(served("/about/index.html", files)).toBe(true);
+    expect(served("/missing/", files)).toBe(false);
   });
 });

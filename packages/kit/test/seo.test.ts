@@ -112,6 +112,83 @@ describe("createSeo", () => {
     );
   });
 
+  // A business's address, hours and phone are what local search shows; a wrong schema.org
+  // shape drops them, and an empty field would be published as a fact.
+  it("adds a business's details in schema.org shape, and none without a business", () => {
+    const address = {
+      street: "1 Main St",
+      locality: "Town",
+      region: "ME",
+      postalCode: "04000",
+      country: "US",
+    };
+    const seo = createSeo({
+      ...site,
+      organizationType: "Plumber",
+      business: {
+        address,
+        phone: "+1-555-555-0100",
+        hours: [
+          { days: ["Monday", "Tuesday"], opens: "09:00", closes: "17:00" },
+          { days: ["Saturday"], opens: "10:00", closes: "12:00" },
+        ],
+        areaServed: ["Town", "County"],
+        geo: { latitude: 44.1, longitude: -70.2 },
+        map: "https://maps.example/place",
+        priceRange: "$$",
+      },
+    });
+    const org = seo.organizationLd({ logo: LOGO, extra: { telephone: "+1-555-555-0199" } });
+    expect(org).toMatchObject({
+      "@type": "Plumber",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "1 Main St",
+        addressLocality: "Town",
+        addressRegion: "ME",
+        postalCode: "04000",
+        addressCountry: "US",
+      },
+      // `extra` wins over the business's own value.
+      telephone: "+1-555-555-0199",
+      openingHoursSpecification: [
+        {
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: ["Monday", "Tuesday"],
+          opens: "09:00",
+          closes: "17:00",
+        },
+        {
+          "@type": "OpeningHoursSpecification",
+          dayOfWeek: ["Saturday"],
+          opens: "10:00",
+          closes: "12:00",
+        },
+      ],
+      areaServed: ["Town", "County"],
+      geo: { "@type": "GeoCoordinates", latitude: 44.1, longitude: -70.2 },
+      hasMap: "https://maps.example/place",
+      priceRange: "$$",
+    });
+
+    const bare = createSeo({ ...site, business: { address, hours: [], areaServed: [] } });
+    const minimal = bare.organizationLd({ logo: LOGO });
+    expect(minimal.address).toMatchObject({ "@type": "PostalAddress" });
+    for (const key of [
+      "telephone",
+      "openingHoursSpecification",
+      "areaServed",
+      "geo",
+      "hasMap",
+      "priceRange",
+    ])
+      expect(minimal, key).not.toHaveProperty(key);
+
+    const plain = createSeo(site).organizationLd({ logo: LOGO });
+    for (const key of ["address", "telephone", "openingHoursSpecification", "areaServed", "geo"])
+      expect(plain, key).not.toHaveProperty(key);
+  });
+
   // abs() feeds canonical URLs and @ids: a path that resolves to another host would point
   // search engines at someone else's site, so it throws instead.
   it("throws for a path that would leave the live origin and resolves plain paths on it", () => {

@@ -1,6 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { headersFile } from "../src/headers/headers.ts";
+import * as workerModule from "../src/headers/worker.ts";
 import worker, { withNonce } from "../src/headers/worker.ts";
+
+/** The Worker as the kit writes it into a build for https://example.com. */
+let live: typeof worker;
+let liveModule: typeof workerModule;
+let liveDir = "";
+
+beforeAll(async () => {
+  const source = await readFile(new URL("../src/headers/worker.ts", import.meta.url), "utf8");
+  liveDir = await mkdtemp(join(tmpdir(), "astro-kit-worker-"));
+  const file = join(liveDir, "worker.ts");
+  await writeFile(file, source.replace('"__SITE_ORIGIN__"', JSON.stringify("https://example.com")));
+  liveModule = (await import(pathToFileURL(file).href)) as typeof workerModule;
+  live = liveModule.default;
+});
+
+afterAll(async () => {
+  await rm(liveDir, { recursive: true, force: true });
+});
 
 const NONCE = "q2Vh8sJx0mRk3T1yZb7wLg==";
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; object-src 'none'";
@@ -127,15 +150,68 @@ describe("worker fetch", () => {
     expect(rewrites[1]?.attributes.nonce).not.toBe(nonce);
   });
 
-  it("returns non-HTML responses and responses without a CSP untouched", async () => {
+  it("returns non-HTML responses and responses without a CSP untouched on the live host", async () => {
     const image = new Response("png", {
       headers: { "Content-Type": "image/png", "Content-Security-Policy": CSP, ETag: '"img"' },
     });
-    expect(await worker.fetch(conditional(), assets(image).env)).toBe(image);
+    expect(await live.fetch(conditional(), assets(image).env)).toBe(image);
 
     const noCsp = new Response("<p>hi</p>", { headers: { "Content-Type": "text/html" } });
-    expect(await worker.fetch(conditional(), assets(noCsp).env)).toBe(noCsp);
+    expect(await live.fetch(conditional(), assets(noCsp).env)).toBe(noCsp);
 
     expect(rewrites).toHaveLength(0);
+  });
+});
+
+describe("preview hosts", () => {
+  const image = () => new Response("png", { headers: { "Content-Type": "image/png" } });
+  const get = (url: string) => new Request(url);
+
+  // A preview or workers.dev copy found by a crawler would compete with the live site in search.
+  it("marks every response noindex on any host but the live one, pages and files alike", async () => {
+    for (const url of ["https://site.workers.dev/missing", "http://127.0.0.1:8787/missing"]) {
+      const page = await live.fetch(get(url), assets(htmlPage()).env);
+      expect(page.headers.get("X-Robots-Tag"), url).toBe("noindex");
+      expect(page.headers.get("Content-Security-Policy"), url).toMatch(/'nonce-/);
+      const file = await live.fetch(get(url.replace("missing", "a.png")), assets(image()).env);
+      expect(file.headers.get("X-Robots-Tag"), url).toBe("noindex");
+      expect(file.headers.get("Content-Type")).toBe("image/png");
+      expect(await file.text()).toBe("png");
+    }
+  });
+
+  it("leaves the live host's responses without X-Robots-Tag", async () => {
+    const page = await live.fetch(get("https://example.com/missing"), assets(htmlPage()).env);
+    expect(page.headers.get("X-Robots-Tag")).toBeNull();
+    const file = await live.fetch(get("https://example.com/a.png"), assets(image()).env);
+    expect(file.headers.get("X-Robots-Tag")).toBeNull();
+  });
+
+  // The kit only writes the origin into the build's copy; the source itself must treat every
+  // host as a preview, so a copy left unreplaced can't be mistaken for the live site.
+  it("treats every host as a preview while the origin is still the placeholder", async () => {
+    const source = await readFile(new URL("../src/headers/worker.ts", import.meta.url), "utf8");
+    expect(source).toContain('const SITE_ORIGIN: string = "__SITE_ORIGIN__";');
+    const page = await worker.fetch(get("https://example.com/missing"), assets(htmlPage()).env);
+    expect(page.headers.get("X-Robots-Tag")).toBe("noindex");
+  });
+});
+
+describe("module exports", () => {
+  // The Workers runtime takes every export of the main module for a handler and refuses to
+  // start on anything else (a string, a number, a plain object without fetch), so the whole
+  // site would go down on deploy.
+  it("exports only functions and a default handler with fetch, in the source and the build copy", () => {
+    for (const [label, mod] of [
+      ["source", workerModule],
+      ["build copy", liveModule],
+    ] as const) {
+      const { default: handler, ...named } = mod as Record<string, unknown>;
+      expect(typeof (handler as { fetch?: unknown }).fetch, `${label}: default.fetch`).toBe(
+        "function",
+      );
+      for (const [name, value] of Object.entries(named))
+        expect(typeof value, `${label}: export ${name}`).toBe("function");
+    }
   });
 });

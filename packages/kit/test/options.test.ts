@@ -3,6 +3,16 @@ import { resolveOptions } from "../src/options.ts";
 
 const site = { name: "Example Co", url: "https://example.com", description: "We make examples." };
 const KEY = "0123456789abcdef0123456789abcdef";
+const ADDRESS = {
+  street: "1 Main St",
+  locality: "Town",
+  region: "ME",
+  postalCode: "04000",
+  country: "US",
+};
+const business = (b: Record<string, unknown>) => ({
+  site: { ...site, business: { address: ADDRESS, ...b } },
+});
 
 describe("resolveOptions", () => {
   // Each feature's documented default: on features with their defaults, opt-in ones off.
@@ -15,7 +25,26 @@ describe("resolveOptions", () => {
       indexNow: {},
       llmsTxt: false,
       markdown: false,
+      links: { ignore: [] },
+      redirects: {},
+      icons: false,
+      securityTxt: { contact: [] },
+      verification: {},
     });
+  });
+
+  // The type decides which rich results the organisation can get; a business left as a plain
+  // Organization loses its local listing details.
+  it("resolves organizationType: as given, else LocalBusiness for a business, else Organization", () => {
+    const type = (s: Record<string, unknown>) =>
+      resolveOptions({ site: { ...site, ...s } }).site.organizationType;
+    expect(type({})).toBe("Organization");
+    expect(type({ business: { address: ADDRESS } })).toBe("LocalBusiness");
+    expect(type({ business: { address: ADDRESS }, organizationType: "Plumber" })).toBe("Plumber");
+    expect(type({ organizationType: "NGO" })).toBe("NGO");
+    expect(
+      resolveOptions({ site: { ...site, business: { address: ADDRESS } } }).site.business,
+    ).toEqual({ address: ADDRESS, hours: [], areaServed: [] });
   });
 
   it("turns `true` into the defaults, keeps `false`, and fills defaults inside objects", () => {
@@ -28,8 +57,14 @@ describe("resolveOptions", () => {
         indexNow: { key: KEY },
         llmsTxt: true,
         markdown: { collections: { posts: "/posts/" } },
+        links: false,
+        icons: { source: "src/logo.svg" },
+        securityTxt: true,
       }),
     ).toMatchObject({
+      links: false,
+      icons: { source: "src/logo.svg", themeColor: "#ffffff", backgroundColor: "#ffffff" },
+      securityTxt: { contact: [] },
       headers: { thirdParties: [], sources: {} },
       robots: false,
       sitemap: { exclude: ["/thanks/"] },
@@ -83,6 +118,72 @@ describe("resolveOptions", () => {
         { headers: { sources: { "report-uri": ["/r"] } } },
         /"report-uri"\s+→ at headers\.sources/,
       ],
+      [
+        "lowercase country",
+        business({ address: { ...ADDRESS, country: "us" } }),
+        /at site\.business\.address\.country/,
+      ],
+      [
+        "hours with no days",
+        business({ hours: [{ days: [], opens: "09:00", closes: "17:00" }] }),
+        /at site\.business\.hours\[0\]\.days/,
+      ],
+      [
+        "unknown day",
+        business({ hours: [{ days: ["Funday"], opens: "09:00", closes: "17:00" }] }),
+        /at site\.business\.hours\[0\]\.days\[0\]/,
+      ],
+      [
+        "time past 23:59",
+        business({ hours: [{ days: ["Monday"], opens: "09:00", closes: "24:00" }] }),
+        /at site\.business\.hours\[0\]\.closes/,
+      ],
+      [
+        "12-hour time",
+        business({ hours: [{ days: ["Monday"], opens: "9:00", closes: "17:00" }] }),
+        /at site\.business\.hours\[0\]\.opens/,
+      ],
+      [
+        "latitude out of range",
+        business({ geo: { latitude: 91, longitude: 0 } }),
+        /at site\.business\.geo\.latitude/,
+      ],
+      [
+        "longitude out of range",
+        business({ geo: { latitude: 0, longitude: -181 } }),
+        /at site\.business\.geo\.longitude/,
+      ],
+      ["map not a URL", business({ map: "somewhere" }), /at site\.business\.map/],
+      ["links.ignore without /", { links: { ignore: ["admin/"] } }, /at links\.ignore\[0\]/],
+      ["unknown redirects key", { redirects: { check: false } }, /"check"\s+→ at redirects/],
+      ["icons: true (no source)", { icons: true }, /at icons\.source/],
+      ["icon source not svg/png", { icons: { source: "logo.jpg" } }, /at icons\.source/],
+      [
+        "theme colour not hex",
+        { icons: { source: "logo.svg", themeColor: "white" } },
+        /at icons\.themeColor/,
+      ],
+      [
+        "short name over 12",
+        { icons: { source: "logo.svg", shortName: "Thirteen char" } },
+        /at icons\.shortName/,
+      ],
+      [
+        "security contact not mailto/https",
+        { securityTxt: { contact: ["http://example.com/security"] } },
+        /at securityTxt\.contact\[0\]/,
+      ],
+      [
+        "security policy not https",
+        { securityTxt: { policy: "http://example.com/policy" } },
+        /at securityTxt\.policy/,
+      ],
+      [
+        "verification token with a quote",
+        { verification: { google: 'abc" onload="x' } },
+        /at verification\.google/,
+      ],
+      ["verification: true", { verification: true }, /at verification/],
     ];
     for (const [label, input, path] of bad) {
       let message = "";
