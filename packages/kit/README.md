@@ -52,27 +52,52 @@ value stops the build and names the problem, so nothing is silently ignored.
 
 Each feature is `true` (its defaults), `false` (off) or its options.
 
-| Option     | Default | What it does                                                                                    |
-| ---------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `site`     | needed  | Name, live URL, description, email, profiles: used by every feature                             |
-| `headers`  | on      | `_headers` with a strict CSP (inline-script hashes) and security headers, plus the nonce Worker |
-| `robots`   | on      | `/robots.txt`: one group for every crawler, the sitemap line                                    |
-| `sitemap`  | on      | `/sitemap.xml` from the built pages, with each page's own last change as lastmod                |
-| `indexNow` | on      | After a deploy, the deploy script tells IndexNow which pages changed. Needs `{ key }`           |
-| `llmsTxt`  | off     | `/llms.txt` from the built pages, grouped by section                                            |
-| `markdown` | off     | A Markdown version of each entry of the named collections, linked from its page                 |
+| Option         | Default | What it does                                                                                    |
+| -------------- | ------- | ----------------------------------------------------------------------------------------------- |
+| `site`         | needed  | Name, live URL, description, email, profiles: used by every feature                             |
+| `headers`      | on      | `_headers` with a strict CSP (inline-script hashes) and security headers, plus the nonce Worker |
+| `robots`       | on      | `/robots.txt`: one group for every crawler, the sitemap line                                    |
+| `sitemap`      | on      | `/sitemap.xml` from the built pages, with each page's own last change as lastmod                |
+| `indexNow`     | on      | After a deploy, the deploy script tells IndexNow which pages changed. Needs `{ key }`           |
+| `llmsTxt`      | off     | `/llms.txt` from the built pages, grouped by section                                            |
+| `markdown`     | off     | A Markdown version of each entry of the named collections, linked from its page                 |
+| `links`        | on      | The build fails on an internal link to anything the build doesn't have                          |
+| `redirects`    | on      | The build fails on a broken `_redirects`: bad lines, missing targets, chains, loops, limits     |
+| `icons`        | off     | Favicon, touch icon, manifest icons and the web manifest from one image. Needs `{ source }`     |
+| `securityTxt`  | on      | `/.well-known/security.txt`, with the site's email as the contact                               |
+| `verification` | none    | Search Console and Bing Webmaster Tools verification tags: `{ google, bing }`                   |
 
 ### site
 
-| Key                | Default          | Notes                                                        |
-| ------------------ | ---------------- | ------------------------------------------------------------ |
-| `name`             | needed           | Ends every page title: "About \| Example"                    |
-| `url`              | needed           | The live origin, no path or trailing slash. Never a dev host |
-| `description`      | needed           | The organisation's description, and llms.txt's summary       |
-| `email`            | none             | On the organisation's JSON-LD and in llms.txt                |
-| `social`           | `[]`             | `{ label?, href }`: the organisation's sameAs                |
-| `language`         | `"en-US"`        | inLanguage and og:locale                                     |
-| `organizationType` | `"Organization"` | `"ProfessionalService"`, `"LocalBusiness"`...                |
+| Key                | Default   | Notes                                                        |
+| ------------------ | --------- | ------------------------------------------------------------ |
+| `name`             | needed    | Ends every page title: "About \| Example"                    |
+| `url`              | needed    | The live origin, no path or trailing slash. Never a dev host |
+| `description`      | needed    | The organisation's description, and llms.txt's summary       |
+| `email`            | none      | On the organisation's JSON-LD and in llms.txt                |
+| `social`           | `[]`      | `{ label?, href }`: the organisation's sameAs                |
+| `language`         | `"en-US"` | inLanguage and og:locale                                     |
+| `organizationType` | see notes | `"LocalBusiness"` with `business`, else `"Organization"`     |
+| `business`         | none      | A local business's address, hours and the rest (below)       |
+
+For a business customers visit, or one that serves an area, `business` adds what Google shows for
+local results to the organisation's JSON-LD. Set `organizationType` to the closest LocalBusiness
+subtype where there is one (`"Plumber"`, `"Restaurant"`, `"Dentist"`...).
+
+```ts
+business: {
+  address: { street: "1 Main St", locality: "Portland", region: "ME", postalCode: "04101", country: "US" },
+  phone: "+1-207-555-0100",
+  hours: [{ days: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], opens: "09:00", closes: "17:00" }],
+  areaServed: ["Portland", "Cumberland County"],
+  geo: { latitude: 43.66, longitude: -70.26 },
+  map: "https://maps.app.goo.gl/...",
+  priceRange: "$$",
+}
+```
+
+Only what the site shows and the business confirms: the address and hours must match its Google
+Business Profile.
 
 ### headers
 
@@ -106,13 +131,15 @@ at it and keeps hashed files away from it:
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/*", "!/_astro/*", "!/favicon.png"],
+    "run_worker_first": ["/*", "!/_astro/*", "!/favicon.ico", "!/apple-touch-icon.png"],
   },
 }
 ```
 
 For HTML pages, the Worker adds a fresh nonce per request to the CSP and to every inline script,
-so the scripts Cloudflare injects (bot detection, Web Analytics) can run. `public/.assetsignore`
+so the scripts Cloudflare injects (bot detection, Web Analytics) can run. On any host but the
+live one (`*.workers.dev`, preview URLs, local runs) everything it serves gets
+`X-Robots-Tag: noindex`, so a preview never shows up in search as a copy of the site. `public/.assetsignore`
 keeps the config and the Worker from being served as files (the kit adds its own deploy file):
 
 ```
@@ -175,17 +202,96 @@ no AI provider documents reading it, so it's for sites that want it. `Head` link
 ### markdown
 
 ```ts
-markdown: {
-  collections: {
-    posts: "/posts/";
-  }
-}
+markdown: { collections: { posts: "/posts/" } },
 ```
 
 `/posts/<id>.md` for each entry, as written, with links made absolute, images as their alt text
 and the entry's FAQ at the end. Drafts (`draft: true`) get none. `Head` links the page to its
 Markdown version, and llms.txt links to it instead of the page. Off by default: coding agents
 and some AI tools use it; search engines don't need it.
+
+### links
+
+```ts
+links: { ignore: ["/app/"] },
+```
+
+After the build, every `<a href>` on the site (and every link to the live domain) must point at
+a page or file the build has. A link to `/about` when the page is `/about/`, or to a path that
+`_redirects` sends elsewhere on the site, fails too: each costs visitors and crawlers a
+redirect. `ignore` takes path prefixes served by something other than this build.
+
+### redirects
+
+Checks the site's `public/_redirects` after the build: every line `/from /to [status]` with a
+status Cloudflare accepts, every target on the site built, no source listed twice, no loops, no
+chains (`/a -> /b -> /c`: point `/a` at `/c`), and within Cloudflare's limits (2000 static and
+100 dynamic rules, 1000 characters a line), past which it ignores the file. Rules with `*` or
+`:placeholders` and targets on other domains are checked for format only.
+
+Migrating a site: export the old URLs, write one line per moved page, and let the build tell you
+which targets don't exist yet. A redirect of a file the kit writes (`/sitemap.xml`,
+`/robots.txt`...) always fails, even with this check off.
+
+### icons
+
+```ts
+icons: { source: "src/assets/icon.svg", themeColor: "#0b3d2e", backgroundColor: "#ffffff" },
+```
+
+From one image (a square SVG, or a square PNG of 512px or more), the build writes
+`favicon.ico`, `icon.svg` (SVG sources), `apple-touch-icon.png` (180px, on the background
+colour, since iOS fills transparency with black), `icon-192.png`, `icon-512.png` and
+`manifest.webmanifest`. `Head` links them and sets `theme-color`. `shortName` (up to 12
+characters) is the name under a home-screen icon; default the site name. Exclude the files from
+the Worker in `wrangler.jsonc` (`"!/favicon.ico"`, `"!/apple-touch-icon.png"`...). The icons are
+written by the build only, so the dev server has none.
+
+### securityTxt
+
+```ts
+securityTxt: { contact: ["mailto:security@example.com"], policy: "https://example.com/security/" },
+```
+
+[security.txt](https://securitytxt.org) tells anyone who finds a vulnerability where to report
+it. The contact defaults to `mailto:` the site's email; with no email and no contact, the build
+warns and writes none. Expires is a year from the build, as the standard requires.
+
+### verification
+
+```ts
+verification: { google: "token-from-search-console", bing: "token-from-bing-webmaster-tools" },
+```
+
+The HTML-tag verification for Google Search Console and Bing Webmaster Tools. Prefer DNS
+verification in Search Console where you control the domain; it survives a redesign.
+
+## QA suite
+
+The checks every site needs run against the built site in Cloudflare's own runtime (wrangler
+with the real `_headers`, Worker and redirects), at a phone and a desktop width: every page,
+404 included, gets a CSP with a fresh nonce per request; no page or form (hCaptcha loaded)
+triggers a CSP violation; every Web3Forms form posts to Web3Forms, redirects back to the site and
+hides its honeypot (skipped when a site has no form); and off the live host, everything is
+noindex. Pages are found by crawling from the home page and reading the sitemap, plus the
+`noindex` pages nothing links to.
+
+```ts
+// playwright.config.ts
+import { qaConfig } from "@siratik/astro-kit/qa";
+export default qaConfig();
+```
+
+```ts
+// qa/kit.spec.ts
+import { kitQa } from "@siratik/astro-kit/qa";
+import { noindex, site } from "../src/site.ts";
+
+kitQa({ origin: site.url, noindex });
+```
+
+A site's own checks go in more `qa/*.spec.ts` files next to it. Needs `@playwright/test` and
+`wrangler`, and the site's `serve:dist` script.
 
 ## Head
 
@@ -312,17 +418,18 @@ command).
 
 ## Layout
 
-| Folder                                                                       | What's there                                                             |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `src/index.ts`                                                               | `kit()`: checks the options, adds each feature's routes and build steps  |
-| `src/options.ts`                                                             | The options schema and defaults                                          |
-| `src/build/`                                                                 | Reads the built pages once, for the sitemap, llms.txt and the CSP hashes |
-| `src/headers/`                                                               | The CSP and `_headers`, and the nonce Worker                             |
-| `src/seo/`                                                                   | The JSON-LD builders, `seo`, and `Head.astro`                            |
-| `src/robots/`, `src/sitemap/`, `src/llms/`, `src/markdown/`, `src/indexnow/` | One feature each: its generator, and its route where it has one          |
-| `src/content/`                                                               | Shared collection fields                                                 |
-| `src/forms/`                                                                 | `Web3Form.astro`                                                         |
-| `bin/`                                                                       | `deploy-site.sh` and `indexnow.sh`, run on the Mac                       |
+| Folder                                                                                                                                          | What's there                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `src/index.ts`                                                                                                                                  | `kit()`: checks the options, adds each feature's routes and build steps  |
+| `src/options.ts`                                                                                                                                | The options schema and defaults                                          |
+| `src/build/`                                                                                                                                    | Reads the built pages once, for the sitemap, llms.txt and the CSP hashes |
+| `src/headers/`                                                                                                                                  | The CSP and `_headers`, and the nonce Worker                             |
+| `src/seo/`                                                                                                                                      | The JSON-LD builders, `seo`, and `Head.astro`                            |
+| `src/robots/`, `src/sitemap/`, `src/llms/`, `src/markdown/`, `src/indexnow/`, `src/links/`, `src/redirects/`, `src/icons/`, `src/security-txt/` | One feature each: its generator or check, and its route where it has one |
+| `src/qa/`                                                                                                                                       | The shared Playwright QA suite and its config                            |
+| `src/content/`                                                                                                                                  | Shared collection fields                                                 |
+| `src/forms/`                                                                                                                                    | `Web3Form.astro`                                                         |
+| `bin/`                                                                                                                                          | `deploy-site.sh` and `indexnow.sh`, run on the Mac                       |
 
 A feature's logic is a plain function with no Astro imports, so it's tested on its own; its route
 or build step is a thin layer over it.

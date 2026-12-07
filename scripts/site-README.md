@@ -43,5 +43,6 @@ To update the kit: read its CHANGELOG, run
 8. Check SPF, DKIM and DMARC records exist for the domain's email.
 9. Security, Bots: check "Block AI bots" (on by default for new domains) and which crawlers it
    blocks; robots.txt can't let in a crawler Cloudflare blocks.
-10. Add the site to Google Search Console and Bing Webmaster Tools, and submit
-    `/sitemap.xml` to both. Later deploys ping IndexNow (Bing and others) by themselves.
+10. Add the site to Google Search Console and Bing Webmaster Tools (DNS verification, or
+    `verification` in `kit()`), and submit `/sitemap.xml` to both. Later deploys ping IndexNow
+    (Bing and others) by themselves.

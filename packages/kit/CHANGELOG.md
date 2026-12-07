@@ -39,6 +39,18 @@ on or off. 0.1.0 was never released, so no site needs to migrate.
 - `@siratik/astro-kit/content`: `articleFields(image)` for article-like collections, with `faq`.
 - `deploy-site.sh --push` waits until Cloudflare serves the new build, checks the live security
   headers, then pings IndexNow.
+- The Worker marks everything `X-Robots-Tag: noindex` on any host but the live one.
+- `links`: the build fails on an internal link to a page or file it doesn't have, a missing
+  trailing slash, or a link through an internal redirect.
+- `redirects`: the build fails on a broken `_redirects` (bad lines, missing targets, chains,
+  loops, duplicates, Cloudflare's limits).
+- `site.business`: address, phone, hours, area served, map location and price range in the
+  organisation's JSON-LD; `organizationType` defaults to LocalBusiness with it.
+- `icons` (opt-in): favicon, touch icon, manifest icons and the web manifest from one image.
+- `securityTxt`: `/.well-known/security.txt`, contact defaulting to the site's email.
+- `verification`: Search Console and Bing Webmaster Tools tags.
+- `@siratik/astro-kit/qa`: the shared Playwright QA suite (CSP and nonce, forms, preview
+  noindex) and its config.
 
 ## 0.1.0 (never released)
 
