@@ -14,20 +14,67 @@ const origin = z
 /** A path on the site, with a leading and trailing slash: "/posts/". */
 const sectionPath = z.string().regex(/^\/(?:[a-z0-9._~-]+\/)*$/i, 'a path like "/posts/"');
 
-const site = z.strictObject({
-  name: z.string().min(1),
-  /** The live origin, like "https://example.com". Never a dev or preview host. */
-  url: origin,
-  /** One or two sentences: the home page's description, and the summary in llms.txt. */
-  description: z.string().min(1),
-  email: z.email().optional(),
-  /** The organisation's own profiles (sameAs). */
-  social: z.array(z.strictObject({ label: z.string().optional(), href: z.url() })).default([]),
-  /** BCP 47 tag for inLanguage and og:locale. */
-  language: z.string().default("en-US"),
-  /** The schema.org type of the organisation: "Organization", "ProfessionalService"... */
-  organizationType: z.string().default("Organization"),
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a 24-hour time like "09:00"');
+const DAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+/** A business with a place customers visit or an area it serves: its LocalBusiness details. */
+const business = z.strictObject({
+  address: z.strictObject({
+    street: z.string().min(1),
+    locality: z.string().min(1),
+    region: z.string().min(1),
+    postalCode: z.string().min(1),
+    /** ISO 3166-1 alpha-2: "US". */
+    country: z.string().regex(/^[A-Z]{2}$/, 'a two-letter country code like "US"'),
+  }),
+  /** E.164 is safest: "+1-555-555-0100". */
+  phone: z.string().min(1).optional(),
+  hours: z
+    .array(z.strictObject({ days: z.array(z.enum(DAYS)).min(1), opens: time, closes: time }))
+    .default([]),
+  /** Towns, regions or countries served, by name. */
+  areaServed: z.array(z.string().min(1)).default([]),
+  geo: z
+    .strictObject({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    })
+    .optional(),
+  /** A link to the business on a map. */
+  map: z.url().optional(),
+  /** "$", "$$"... */
+  priceRange: z.string().min(1).optional(),
 });
+
+const site = z
+  .strictObject({
+    name: z.string().min(1),
+    /** The live origin, like "https://example.com". Never a dev or preview host. */
+    url: origin,
+    /** One or two sentences: the home page's description, and the summary in llms.txt. */
+    description: z.string().min(1),
+    email: z.email().optional(),
+    /** The organisation's own profiles (sameAs). */
+    social: z.array(z.strictObject({ label: z.string().optional(), href: z.url() })).default([]),
+    /** BCP 47 tag for inLanguage and og:locale. */
+    language: z.string().default("en-US"),
+    /** The schema.org type of the organisation. Default "LocalBusiness" with `business`, else
+     * "Organization". Prefer the closest LocalBusiness subtype: "Plumber", "Restaurant"... */
+    organizationType: z.string().optional(),
+    business: business.optional(),
+  })
+  .transform((s) => ({
+    ...s,
+    organizationType: s.organizationType ?? (s.business ? "LocalBusiness" : "Organization"),
+  }));
 
 const thirdParty = z.enum(Object.keys(THIRD_PARTIES) as [ThirdParty, ...ThirdParty[]]);
 
@@ -76,6 +123,46 @@ const indexNow = z.strictObject({
     .optional(),
 });
 
+const links = z.strictObject({
+  /** Internal paths to leave unchecked, by prefix: pages served by something else. */
+  ignore: z.array(z.string().startsWith("/")).default([]),
+});
+
+const redirects = z.strictObject({});
+
+const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'a hex colour like "#ffffff"');
+
+const icons = z.strictObject({
+  /** The one source image, from the project root: a square SVG or a PNG of 512px or more. */
+  source: z.string().regex(/\.(svg|png)$/i, "an .svg or .png file"),
+  /** The browser UI colour (theme-color) and the manifest's colours. */
+  themeColor: color.default("#ffffff"),
+  backgroundColor: color.default("#ffffff"),
+  /** The name under a home-screen icon. Default the site name. */
+  shortName: z.string().min(1).max(12).optional(),
+});
+
+const securityTxt = z.strictObject({
+  /** Where to report a vulnerability: mailto: or https: URLs. Default the site's email. */
+  contact: z
+    .array(z.string().regex(/^(mailto:|https:\/\/)\S+$/, "a mailto: or https:// URL"))
+    .default([]),
+  policy: z.url({ protocol: /^https$/ }).optional(),
+});
+
+const verification = z.strictObject({
+  /** Search Console's HTML-tag token (google-site-verification). */
+  google: z
+    .string()
+    .regex(/^[\w-]+$/)
+    .optional(),
+  /** Bing Webmaster Tools' token (msvalidate.01). */
+  bing: z
+    .string()
+    .regex(/^[\w-]+$/)
+    .optional(),
+});
+
 /**
  * A feature: true for its defaults, false for off, or its options; left out, it's `on`.
  * true and false become options or null before the check, rather than a union, so an error
@@ -99,6 +186,15 @@ export const optionsSchema = z.strictObject({
   llmsTxt: feature(llmsTxt, false),
   /** Has no defaults: turning it on means naming the collections. */
   markdown: feature(markdown, false),
+  /** The build fails on an internal link to a page or file that isn't in the build. */
+  links: feature(links, true),
+  /** The build fails on a broken `_redirects`: bad lines, missing targets, chains, loops. */
+  redirects: feature(redirects, true),
+  /** Has no defaults: turning it on means naming the source image. */
+  icons: feature(icons, false),
+  /** /.well-known/security.txt. */
+  securityTxt: feature(securityTxt, true),
+  verification: verification.default({}),
 });
 
 export type KitOptions = z.input<typeof optionsSchema>;
@@ -113,6 +209,11 @@ export interface ResolvedOptions {
   indexNow: z.output<typeof indexNow> | false;
   llmsTxt: z.output<typeof llmsTxt> | false;
   markdown: z.output<typeof markdown> | false;
+  links: z.output<typeof links> | false;
+  redirects: z.output<typeof redirects> | false;
+  icons: z.output<typeof icons> | false;
+  securityTxt: z.output<typeof securityTxt> | false;
+  verification: z.output<typeof verification>;
 }
 
 /** Checks and resolves a site's options. Throws one error listing every problem. */
@@ -130,5 +231,10 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     indexNow: off(o.indexNow),
     llmsTxt: off(o.llmsTxt),
     markdown: off(o.markdown),
+    links: off(o.links),
+    redirects: off(o.redirects),
+    icons: off(o.icons),
+    securityTxt: off(o.securityTxt),
+    verification: o.verification,
   };
 }

@@ -5,7 +5,16 @@
  * that `_headers` sets, and to every inline script in the page. Cloudflare reads the nonce from
  * the header and puts it on the scripts it injects (bot detection, Web Analytics), which no
  * fixed hash can allow. Everything else is served straight from the static files.
+ *
+ * On any host but the live one (workers.dev, preview URLs, local runs) every response it
+ * serves gets `X-Robots-Tag: noindex`, so a preview never shows up in search as a copy of the
+ * site.
  */
+
+/** The live origin. The kit writes the site's URL here when it copies the Worker into the
+ * build; left as it is, every host counts as a preview. Not exported: the Workers runtime
+ * takes every export of the main module for a handler and refuses to start on a string. */
+const SITE_ORIGIN: string = "__SITE_ORIGIN__";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -39,11 +48,18 @@ export default {
     plain.headers.delete("If-None-Match");
     plain.headers.delete("If-Modified-Since");
     const response = await env.ASSETS.fetch(plain);
+    const preview = new URL(request.url).origin !== SITE_ORIGIN;
     const csp = response.headers.get("Content-Security-Policy");
-    if (!csp || !response.headers.get("Content-Type")?.startsWith("text/html")) return response;
+    if (!csp || !response.headers.get("Content-Type")?.startsWith("text/html")) {
+      if (!preview) return response;
+      const marked = new Response(response.body, response);
+      marked.headers.set("X-Robots-Tag", "noindex");
+      return marked;
+    }
 
     const nonce = newNonce();
     const headers = new Headers(response.headers);
+    if (preview) headers.set("X-Robots-Tag", "noindex");
     headers.set("Content-Security-Policy", withNonce(csp, nonce));
     headers.set("Cache-Control", "no-store");
     headers.delete("ETag");

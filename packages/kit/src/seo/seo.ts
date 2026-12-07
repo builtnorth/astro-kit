@@ -19,6 +19,52 @@ export interface SeoSite {
   language?: string;
   /** The organisation's schema.org type. Default "Organization". */
   organizationType?: string;
+  /** LocalBusiness details, added to the organisation. */
+  business?: Business;
+}
+
+export interface Business {
+  address: {
+    street: string;
+    locality: string;
+    region: string;
+    postalCode: string;
+    country: string;
+  };
+  phone?: string;
+  hours?: readonly { days: readonly string[]; opens: string; closes: string }[];
+  areaServed?: readonly string[];
+  geo?: { latitude: number; longitude: number };
+  map?: string;
+  priceRange?: string;
+}
+
+function businessLd(b: Business): Json {
+  return {
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: b.address.street,
+      addressLocality: b.address.locality,
+      addressRegion: b.address.region,
+      postalCode: b.address.postalCode,
+      addressCountry: b.address.country,
+    },
+    ...(b.phone ? { telephone: b.phone } : {}),
+    ...(b.hours?.length
+      ? {
+          openingHoursSpecification: b.hours.map((h) => ({
+            "@type": "OpeningHoursSpecification",
+            dayOfWeek: h.days,
+            opens: h.opens,
+            closes: h.closes,
+          })),
+        }
+      : {}),
+    ...(b.areaServed?.length ? { areaServed: b.areaServed } : {}),
+    ...(b.geo ? { geo: { "@type": "GeoCoordinates", ...b.geo } } : {}),
+    ...(b.map ? { hasMap: b.map } : {}),
+    ...(b.priceRange ? { priceRange: b.priceRange } : {}),
+  };
 }
 
 export interface Logo {
@@ -56,7 +102,8 @@ export function createSeo(site: SeoSite) {
     pageTitle: (title: string): string =>
       title.includes(site.name) ? title : `${title} | ${site.name}`,
 
-    /** The organisation, with its logo. `extra` adds fields such as an address. */
+    /** The organisation, with its logo and, for a business, its address, hours and the rest.
+     * `extra` adds or overrides fields. */
     organizationLd(o: { logo: Logo; extra?: Json }): Json {
       return {
         "@type": site.organizationType ?? "Organization",
@@ -68,6 +115,7 @@ export function createSeo(site: SeoSite) {
         image: o.logo.url,
         ...(site.email ? { email: site.email } : {}),
         ...(site.social?.length ? { sameAs: site.social.map((s) => s.href) } : {}),
+        ...(site.business ? businessLd(site.business) : {}),
         ...o.extra,
       };
     },

@@ -4,14 +4,19 @@
  *
  *   integrations: [kit({ site: { name, url, description }, headers: { thirdParties: ["hcaptcha"] } })]
  */
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
-import { readPages } from "./build/pages.ts";
+import { readFiles, readPages } from "./build/pages.ts";
 import { headersFile } from "./headers/headers.ts";
+import { ICON_FILES, writeIcons } from "./icons/icons.ts";
+import { checkLinks } from "./links/links.ts";
 import { llmsTxt } from "./llms/llms.ts";
 import { resolveOptions, type KitOptions, type ResolvedOptions } from "./options.ts";
+import { checkRedirects, redirectMap } from "./redirects/redirects.ts";
+import { securityTxt } from "./security-txt/security-txt.ts";
 import { sitemapXml } from "./sitemap/sitemap.ts";
 
 export type { KitOptions, ResolvedOptions } from "./options.ts";
@@ -31,6 +36,14 @@ const route = (path: string) => new URL(`${path}${EXT}`, import.meta.url);
 
 export default function kit(input: KitOptions): AstroIntegration {
   const options: ResolvedOptions = resolveOptions(input);
+  const securityContact = !options.securityTxt
+    ? []
+    : options.securityTxt.contact.length
+      ? options.securityTxt.contact
+      : options.site.email
+        ? [`mailto:${options.site.email}`]
+        : [];
+  let iconSource: string | undefined;
 
   return {
     name: NAME,
@@ -63,6 +76,16 @@ export default function kit(input: KitOptions): AstroIntegration {
             "indexNow is on but has no key, so deploys won't ping IndexNow. Set indexNow: { key } " +
               "(openssl rand -hex 16), or indexNow: false.",
           );
+        if (options.securityTxt && !securityContact.length)
+          logger.warn(
+            "securityTxt is on but has no contact, so there's no security.txt. Set site.email, " +
+              "securityTxt: { contact }, or securityTxt: false.",
+          );
+        if (options.icons) {
+          iconSource = fileURLToPath(new URL(options.icons.source, config.root));
+          if (!existsSync(iconSource))
+            throw new Error(`${NAME}: icons.source ${options.icons.source} doesn't exist`);
+        }
       },
 
       "astro:config:done": ({ injectTypes }) => {
@@ -78,6 +101,8 @@ export default function kit(input: KitOptions): AstroIntegration {
           options.robots && "/robots.txt",
           options.sitemap && "/sitemap.xml",
           options.llmsTxt && "/llms.txt",
+          ...(options.icons ? [...ICON_FILES, "icon.svg"].map((f) => `/${f}`) : []),
+          securityContact.length > 0 && "/.well-known/security.txt",
         ].filter(Boolean);
         const redirects = await readFile(join(root, "_redirects"), "utf8").catch(() => "");
         const clash = redirects
@@ -100,9 +125,13 @@ export default function kit(input: KitOptions): AstroIntegration {
               options.headers,
             ),
           );
-          await copyFile(
+          const worker = await readFile(
             fileURLToPath(new URL("./headers/worker.ts", import.meta.url)),
+            "utf8",
+          );
+          await writeFile(
             join(root, "worker.ts"),
+            worker.replace('"__SITE_ORIGIN__"', JSON.stringify(options.site.url)),
           );
           done.push(`_headers (${pages.length} pages)`, "worker.ts");
         }
@@ -116,6 +145,45 @@ export default function kit(input: KitOptions): AstroIntegration {
             llmsTxt(pages, { site: options.site, ...options.llmsTxt }),
           );
           done.push("llms.txt");
+        }
+        if (options.icons && iconSource)
+          done.push(
+            ...(await writeIcons(root, iconSource, { name: options.site.name, ...options.icons })),
+          );
+        if (options.securityTxt && securityContact.length) {
+          await mkdir(join(root, ".well-known"), { recursive: true });
+          await writeFile(
+            join(root, ".well-known", "security.txt"),
+            securityTxt({
+              origin: options.site.url,
+              contact: securityContact,
+              policy: options.securityTxt.policy,
+              language: options.site.language,
+              now: new Date(),
+            }),
+          );
+          done.push(".well-known/security.txt");
+        }
+
+        if (options.links || options.redirects) {
+          const files = await readFiles(root);
+          const problems = [
+            ...(options.redirects
+              ? checkRedirects(redirects, files).map((p) => `_redirects ${p}`)
+              : []),
+            ...(options.links
+              ? checkLinks(pages, {
+                  origin: options.site.url,
+                  files,
+                  redirects: redirectMap(redirects),
+                  ignore: options.links.ignore,
+                })
+              : []),
+          ];
+          if (problems.length)
+            throw new Error(
+              `${NAME}: ${problems.length} broken link(s) or redirect(s)\n  ${problems.join("\n  ")}`,
+            );
         }
 
         await writeFile(

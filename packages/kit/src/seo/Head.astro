@@ -1,13 +1,13 @@
 ---
 /**
- * The SEO part of every page's <head>: title, description, robots, canonical, link previews,
- * article dates, links to the sitemap, llms.txt and the page's Markdown version, and the
- * JSON-LD graph. Render it inside the layout's <head>; icons, fonts and theme colour stay in
- * the layout. An Astro integration can't add tags to <head>, which is why this is a component.
+ * The kit's part of every page's <head>: title, description, robots, canonical, link previews,
+ * article dates, icons and theme colour (with `icons` on), verification tags, links to the
+ * sitemap, llms.txt and the page's Markdown version, and the JSON-LD graph. Render it inside the
+ * layout's <head>; fonts stay in the layout. An Astro integration can't add tags to <head>,
+ * which is why this is a component.
  *
  *   <head>
  *     <Head {title} {description} {path} logo={logo} defaultImage={share} />
- *     <link rel="icon" href="/favicon.png" />
  *   </head>
  */
 import type { ImageMetadata } from "astro";
@@ -128,6 +128,21 @@ const graph = [
 {(updated ?? published) && (
   <meta property="article:modified_time" content={(updated ?? published)!.toISOString()} />
 )}
+{config.icons && (
+  <>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    {/\.svg$/i.test(config.icons.source) && (
+      <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    )}
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content={config.icons.themeColor} />
+  </>
+)}
+{config.verification.google && (
+  <meta name="google-site-verification" content={config.verification.google} />
+)}
+{config.verification.bing && <meta name="msvalidate.01" content={config.verification.bing} />}
 {config.sitemap && <link rel="sitemap" href="/sitemap.xml" />}
 {config.llmsTxt && <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />}
 {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="Markdown version" />}

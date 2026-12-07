@@ -34,7 +34,8 @@
     "./Web3Form.astro": "./src/forms/Web3Form.astro",
     "./seo": "./src/seo/index.ts",
     "./content": "./src/content/fields.ts",
-    "./headers": "./src/headers/headers.ts"
+    "./headers": "./src/headers/headers.ts",
+    "./qa": "./src/qa/index.ts"
   },
   "publishConfig": {
     "access": "public",
@@ -57,6 +58,10 @@
       "./headers": {
         "types": "./dist/headers/headers.d.ts",
         "default": "./dist/headers/headers.js"
+      },
+      "./qa": {
+        "types": "./dist/qa/index.d.ts",
+        "default": "./dist/qa/index.js"
       }
     }
   },
@@ -73,13 +78,23 @@
     "check": "tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "sharp": "^0.35.4"
+  },
   "peerDependencies": {
-    "astro": ">=7.0.0 <8.0.0"
+    "astro": ">=7.0.0 <8.0.0",
+    "@playwright/test": ">=1.50.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "26.6.6",
     "astro": "7.4.12",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "@playwright/test": "1.65.2"
   }
 }

@@ -1,7 +1,7 @@
 ---
 /**
- * Every page's HTML shell: the kit's Head (meta tags, canonical, link previews, JSON-LD), the
- * icons, the skip link, header and footer. Pages pass their own title, description and path.
+ * Every page's HTML shell: the kit's Head (meta tags, canonical, link previews, icons,
+ * JSON-LD), the skip link, header and footer. Pages pass their own title, description and path.
  */
 import "../styles/tokens.css";
 import "../styles/base.css";
@@ -23,10 +23,6 @@ const props = Astro.props;
 <html lang="en-US">
   <head>
     <Head {...props} {logo} defaultImage={defaultShare} />
-    <link rel="icon" href="/favicon.png" sizes="32x32" type="image/png" />
-    <link rel="icon" href="/favicon-192.png" sizes="192x192" type="image/png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#ffffff" />
   </head>
   <body>
     <a class="skip-link" href="#main">

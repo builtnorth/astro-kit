@@ -38,7 +38,8 @@ export function decode(text: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)));
 }
 
-const attr = (tag: string, name: string): string | undefined => {
+/** One attribute of a tag, decoded. */
+export const attr = (tag: string, name: string): string | undefined => {
   const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`, "i").exec(tag);
   return m ? decode(m[1] ?? m[2] ?? "") : undefined;
 };
@@ -82,6 +83,22 @@ export async function readPages(root: string): Promise<BuiltPage[]> {
     .sort();
   return Promise.all(files.map(async (f) => readPage(f, await readFile(join(root, f), "utf8"))));
 }
+
+/** Every file in the build folder, as paths from its root with no leading slash. */
+export async function readFiles(root: string): Promise<Set<string>> {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  return new Set(
+    entries
+      .filter((e) => e.isFile())
+      .map((e) => join(e.parentPath, e.name).slice(root.length).split("\\").join("/"))
+      .map((f) => f.replace(/^\//, "")),
+  );
+}
+
+/** Whether a URL path is served from the build as it is: "/about/" by about/index.html,
+ * "/llms.txt" by llms.txt. */
+export const served = (path: string, files: Set<string>): boolean =>
+  files.has(path.endsWith("/") ? `${path.slice(1)}index.html` : path.slice(1));
 
 /** Pages search engines may list: a canonical URL and no noindex. */
 export const indexable = (pages: BuiltPage[]): (BuiltPage & { canonical: string })[] =>
