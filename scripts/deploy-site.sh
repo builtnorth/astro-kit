@@ -16,5 +16,5 @@ if grep -q '00000000-0000-0000-0000-000000000000' src/site.ts; then
   exit 1
 fi
 
-DEPLOY_REQUIRE="sitemap-index.xml llms.txt _redirects" \
-  exec sh node_modules/@builtnorth/astro-kit/bin/deploy-site.sh "$@"
+DEPLOY_REQUIRE="robots.txt _headers worker.ts sitemap.xml llms.txt _redirects" \
+  exec sh node_modules/@siratik/astro-kit/bin/deploy-site.sh "$@"
