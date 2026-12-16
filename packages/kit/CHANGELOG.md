@@ -4,7 +4,7 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
-## 0.2.1 (unreleased)
+## 0.2.1 (2026-12-16)
 
 ### Features
 
