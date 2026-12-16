@@ -26,6 +26,8 @@ interface Props {
   logo: ImageMetadata;
   /** Link preview image when the page has none of its own. */
   defaultImage: ImageMetadata;
+  /** What the default image shows (og:image:alt). Default the site name. */
+  defaultImageAlt?: string;
   /** The page's own link preview image; cropped to 1200x630. */
   image?: ImageMetadata;
   imageAlt?: string;
@@ -59,6 +61,7 @@ const {
   path,
   logo,
   defaultImage,
+  defaultImageAlt,
   image,
   imageAlt,
   ogType = "website",
@@ -87,7 +90,7 @@ const share = await getImage({
   ...(imageBackground ? { background: imageBackground } : {}),
 });
 const shareType = image ? "image/jpeg" : "image/png";
-const shareAlt = image ? (imageAlt ?? "") : config.site.name;
+const shareAlt = image ? (imageAlt ?? "") : (defaultImageAlt ?? config.site.name);
 const logoImage = await getImage({ src: logo, format: "png" });
 
 /** The Markdown version: the one passed in, else this page's entry in a collection that has them. */

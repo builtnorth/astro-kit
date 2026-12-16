@@ -375,6 +375,7 @@ import share from "../assets/share.png";
 | `title`, `description` | The title gets " \| site name" unless it already has it                                                                                        |
 | `path`                 | The canonical path, with a trailing slash                                                                                                      |
 | `logo`, `defaultImage` | The organisation's logo, and the link preview when a page has none                                                                             |
+| `defaultImageAlt`      | What the default preview shows; default the site name                                                                                          |
 | `image`, `imageAlt`    | The page's own link preview, cropped to 1200x630                                                                                               |
 | `ogType`               | `"website"` or `"article"`                                                                                                                     |
 | `noindex`              | Out of search and the sitemap: 404s, confirmations                                                                                             |
@@ -445,16 +446,16 @@ import Form from "@siratik/astro-kit/Form.astro";
 </Form>
 ```
 
-| Prop       | Notes                                                                  |
-| ---------- | ---------------------------------------------------------------------- |
-| `action`   | Required. Any endpoint the site uses                                   |
-| `hidden`   | Optional map of hidden fields that endpoint needs                      |
-| `captcha`  | Optional `{ type: "hcaptcha" \| "turnstile", siteKey }`; omit for none |
-| `honeypot` | Field name; default `botcheck`                                         |
+| Prop       | Notes                                                                                                                                                                                                                                                                                           |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`   | Required. Any endpoint the site uses                                                                                                                                                                                                                                                            |
+| `hidden`   | Optional map of hidden fields that endpoint needs                                                                                                                                                                                                                                               |
+| `captcha`  | Optional `{ type: "hcaptcha" \| "turnstile", siteKey, load?, theme? }`; omit for none. `load`: `"near"` (default) or `"interact"`, only once someone starts filling the form in. `theme`: `"light"`, `"dark"` or `"auto"` (the device's); a `data-theme` the site sets on the widget first wins |
+| `honeypot` | Field name; default `botcheck`                                                                                                                                                                                                                                                                  |
 
 Allow the CSP sources for whatever this site actually uses, e.g.
 `headers: { thirdParties: ["hcaptcha", "web3forms"] }` or `turnstile`, via `kit()`. Captcha
-scripts load only when the form is near the screen or in use.
+scripts load only when the form is near the screen or in use (or, with `load: "interact"`, only in use).
 
 ## Deploy
 

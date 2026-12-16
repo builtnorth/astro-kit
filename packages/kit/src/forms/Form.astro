@@ -13,7 +13,17 @@
  */
 import type { HTMLAttributes } from "astro/types";
 
-type Captcha = { type: "hcaptcha" | "turnstile"; siteKey: string };
+type Captcha = {
+  type: "hcaptcha" | "turnstile";
+  siteKey: string;
+  /** When the widget's script loads: "near" (default) once the form is close to the screen or
+   * in use, "interact" only once someone starts filling it in, so its cookies only ever come
+   * with a message being written. */
+  load?: "near" | "interact";
+  /** The widget's colours. "auto" follows the device. A `data-theme` the site sets on the
+   * widget before it loads wins (a site with its own light/dark switch). */
+  theme?: "light" | "dark" | "auto";
+};
 
 interface Props extends Omit<HTMLAttributes<"form">, "action" | "method"> {
   /** Where the form posts. The site chooses the product. */
@@ -36,6 +46,8 @@ if (captcha && !captcha.siteKey.trim())
   throw new Error("@siratik/astro-kit Form: captcha.siteKey is required when captcha is set");
 
 const honeypotId = `${attrs.id ?? "form"}-${honeypot}`;
+const captchaLoad = captcha?.load ?? "near";
+const captchaTheme = captcha?.theme;
 const captchaScript =
   captcha?.type === "hcaptcha"
     ? "https://js.hcaptcha.com/1/api.js?recaptchacompat=off"
@@ -51,6 +63,7 @@ const captchaScript =
   accept-charset="UTF-8"
   data-kit-form
   data-captcha={captcha?.type}
+  data-captcha-load={captcha ? captchaLoad : undefined}
 >
   {Object.entries(hidden).map(([name, value]) => (
     <input type="hidden" name={name} value={value} />
@@ -65,7 +78,7 @@ const captchaScript =
   <slot name="submit" />
 </form>
 
-{captchaScript && <script define:vars={{ captchaScript }}>
+{captchaScript && <script define:vars={{ captchaScript, captchaTheme }}>
   let loaded = false;
   const io = new IntersectionObserver(
     (entries) => entries.some((e) => e.isIntersecting) && load(),
@@ -75,13 +88,19 @@ const captchaScript =
     if (loaded) return;
     loaded = true;
     io.disconnect();
+    if (captchaTheme) {
+      const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+      const theme = captchaTheme === "auto" ? (dark ? "dark" : "light") : captchaTheme;
+      for (const el of document.querySelectorAll(".h-captcha, .cf-turnstile"))
+        if (!el.hasAttribute("data-theme")) el.setAttribute("data-theme", theme);
+    }
     const s = document.createElement("script");
     s.src = captchaScript;
     s.async = true;
     document.head.append(s);
   }
   for (const form of document.querySelectorAll("form[data-kit-form][data-captcha]")) {
-    io.observe(form);
+    if (form.dataset.captchaLoad !== "interact") io.observe(form);
     form.addEventListener("focusin", load, { once: true });
   }
 </script>}

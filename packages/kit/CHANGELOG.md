@@ -4,6 +4,16 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
+## Unreleased
+
+### Features
+
+- `Form` `captcha.load: "interact"`: the captcha script loads only once someone starts filling
+  the form in, not when it comes into view.
+- `Form` `captcha.theme`: `"light"`, `"dark"` or `"auto"` (the device's). A `data-theme` the site
+  sets on the widget first wins.
+- `Head` `defaultImageAlt`: what the default link preview shows, in place of the site name.
+
 ## 0.2.1 (2026-12-16)
 
 ### Features
