@@ -4,7 +4,7 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-15)
 
 Renamed to `@siratik/astro-kit`, with one integration, `kit()`, whose options turn each feature
 on or off. 0.1.0 was never released, so no site needs to migrate.
