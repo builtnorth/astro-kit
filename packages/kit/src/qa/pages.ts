@@ -1,7 +1,7 @@
 /**
  * Finds the site's pages without a hand-kept list, so a new page is checked as soon as it's
  * linked or in the sitemap: crawls internal links from the home page and adds every URL in
- * /sitemap.xml, plus the site's `noindex` pages, which nothing links to (404, confirmations).
+ * the sitemap (each file, when it's an index), plus the site's `noindex` pages, which nothing links to (404, confirmations).
  * Links to the live domain count as internal.
  */
 import type { APIRequestContext } from "@playwright/test";
@@ -10,11 +10,26 @@ import { BASE_URL } from "./config.ts";
 const locs = (xml: string): string[] =>
   [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1] ?? "");
 
-/** Paths listed in /sitemap.xml. */
+/** The sitemap robots.txt names (a grouped site's index), else /sitemap.xml. */
+async function sitemapEntry(request: APIRequestContext): Promise<string> {
+  const res = await request.get("/robots.txt");
+  const line = res.ok() ? /^Sitemap:\s*(\S+)/im.exec(await res.text()) : null;
+  return line ? new URL(line[1]!).pathname : "/sitemap.xml";
+}
+
+/** Page paths in the site's sitemap, following an index into each of its files. */
 export async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
-  const res = await request.get("/sitemap.xml");
-  if (!res.ok()) throw new Error(`/sitemap.xml returned ${res.status()}`);
-  return [...new Set(locs(await res.text()).map((loc) => new URL(loc).pathname))].sort();
+  const paths = new Set<string>();
+  const queue = [await sitemapEntry(request)];
+  for (const file of queue) {
+    const res = await request.get(file);
+    if (!res.ok()) throw new Error(`${file} returned ${res.status()}`);
+    const body = await res.text();
+    const found = locs(body).map((loc) => new URL(loc).pathname);
+    if (/<sitemapindex[\s>]/.test(body)) queue.push(...found.filter((f) => !queue.includes(f)));
+    else for (const path of found) paths.add(path);
+  }
+  return [...paths].sort();
 }
 
 /**

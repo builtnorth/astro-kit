@@ -95,10 +95,35 @@ const robots = z.strictObject({
   blockAiTraining: z.boolean().default(false),
 });
 
-const sitemap = z.strictObject({
-  /** Indexable pages to leave out anyway. Pages marked noindex are always left out. */
-  exclude: z.array(sectionPath).default([]),
-});
+/** A sitemap file's name part: "guides" in sitemap-guides.xml. */
+const sitemapName = z.string().regex(/^[a-z0-9-]+$/, 'lowercase letters, digits and "-"');
+
+const sitemap = z
+  .strictObject({
+    /** Indexable pages to leave out anyway. Pages marked noindex are always left out. */
+    exclude: z.array(sectionPath).default([]),
+    /** One sitemap per section, by path: { "/guides/": "guides" } writes sitemap-guides.xml.
+     * Every other page goes in sitemap-pages.xml, and an index lists the files. Search Console
+     * then reports each section on its own. Empty: one flat /sitemap.xml. */
+    groups: z.record(sectionPath, sitemapName).default({}),
+    /** The index's file name when `groups` is set. */
+    index: z
+      .string()
+      .regex(/^[a-z0-9-]+\.xml$/, 'a file name like "sitemap-index.xml"')
+      .default("sitemap-index.xml"),
+  })
+  .refine((o) => !Object.values(o.groups).includes("pages"), {
+    message: '"pages" is the file for every page outside the groups; name the group otherwise',
+  })
+  .refine((o) => new Set(Object.values(o.groups)).size === Object.keys(o.groups).length, {
+    message: "two groups share a file name",
+  })
+  .refine(
+    (o) => ![...Object.values(o.groups), "pages"].some((n) => o.index === `sitemap-${n}.xml`),
+    {
+      message: "the index can't share a name with a group's file",
+    },
+  );
 
 const llmsTxt = z.strictObject({
   /** A paragraph under the summary. */

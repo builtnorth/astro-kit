@@ -21,7 +21,7 @@ describe("resolveOptions", () => {
       site: { ...site, social: [], language: "en-US", organizationType: "Organization" },
       headers: { thirdParties: [], sources: {} },
       robots: { disallow: [], blockAiTraining: false },
-      sitemap: { exclude: [] },
+      sitemap: { exclude: [], groups: {}, index: "sitemap-index.xml" },
       indexNow: {},
       llmsTxt: false,
       markdown: false,
@@ -103,6 +103,32 @@ describe("resolveOptions", () => {
       ["uppercase IndexNow key", { indexNow: { key: KEY.toUpperCase() } }, /at indexNow\.key/],
       ["disallow without /", { robots: { disallow: ["drafts/"] } }, /at robots\.disallow\[0\]/],
       ["exclude not a path", { sitemap: { exclude: ["/thanks"] } }, /at sitemap\.exclude\[0\]/],
+      [
+        "sitemap group not a path",
+        { sitemap: { groups: { guides: "guides" } } },
+        /at sitemap\.groups\.guides/,
+      ],
+      [
+        "sitemap group with a bad file name",
+        { sitemap: { groups: { "/guides/": "Guides" } } },
+        /at sitemap\.groups/,
+      ],
+      // "pages" holds every page outside the groups; a group of that name would merge into it.
+      [
+        "sitemap group named pages",
+        { sitemap: { groups: { "/p/": "pages" } } },
+        /"pages" is the file/,
+      ],
+      [
+        "two sitemap groups, one file",
+        { sitemap: { groups: { "/a/": "x", "/b/": "x" } } },
+        /two groups share a file name/,
+      ],
+      [
+        "sitemap index named like a group",
+        { sitemap: { groups: { "/a/": "x" }, index: "sitemap-x.xml" } },
+        /the index can't share a name/,
+      ],
       [
         "section not a path",
         { llmsTxt: { sections: { posts: "Posts" } } },

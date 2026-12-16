@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { AI_TRAINING_BOTS, robotsTxt } from "../src/robots/robots.ts";
 
 const origin = "https://example.com";
-const base = { origin, disallow: [], blockAiTraining: false, sitemap: false, llmsTxt: false };
+const base = {
+  origin,
+  disallow: [],
+  blockAiTraining: false,
+  sitemap: false as string | false,
+  llmsTxt: false,
+};
 
 /** Every group in the file: its user agents and its rules. */
 function groups(txt: string) {
@@ -54,7 +60,7 @@ describe("robotsTxt", () => {
   });
 
   it("points to the sitemap and llms.txt on the origin only when they're on", () => {
-    const txt = robotsTxt({ ...base, sitemap: true, llmsTxt: true });
+    const txt = robotsTxt({ ...base, sitemap: "/sitemap.xml", llmsTxt: true });
     expect(txt.split("\n")[0]).toMatch(/^# .*https:\/\/example\.com\/llms\.txt$/);
     expect(txt).toContain("\nSitemap: https://example.com/sitemap.xml\n");
     expect(robotsTxt(base)).not.toMatch(/Sitemap:|llms\.txt/);

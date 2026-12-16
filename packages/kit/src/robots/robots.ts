@@ -20,7 +20,8 @@ export function robotsTxt(o: {
   origin: string;
   disallow: string[];
   blockAiTraining: boolean;
-  sitemap: boolean;
+  /** The sitemap's entry path ("/sitemap.xml"), or false for none. */
+  sitemap: string | false;
   llmsTxt: boolean;
 }): string {
   for (const path of o.disallow)
@@ -35,6 +36,6 @@ export function robotsTxt(o: {
     ...(o.blockAiTraining
       ? [...AI_TRAINING_BOTS.map((bot) => `User-agent: ${bot}`), "Disallow: /", ""]
       : []),
-    ...(o.sitemap ? [`Sitemap: ${o.origin}/sitemap.xml`, ""] : []),
+    ...(o.sitemap ? [`Sitemap: ${o.origin}${o.sitemap}`, ""] : []),
   ].join("\n");
 }

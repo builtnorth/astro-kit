@@ -33,6 +33,9 @@ on or off. 0.1.0 was never released, so no site needs to migrate.
   `blockAiTraining`.
 - `sitemap`: `/sitemap.xml` from the built pages; noindex pages left out, lastmod from each
   page's own date.
+- `sitemap.groups` (opt-in): one sitemap per section by path, the rest in `sitemap-pages.xml`,
+  and an index (`sitemap.index`, default `sitemap-index.xml`), so Search Console reports each
+  section on its own. robots.txt, the `<link rel="sitemap">` tag and the QA crawler follow it.
 - `indexNow`: the key file, and `bin/indexnow.sh` submitting only pages whose content changed.
 - `llmsTxt` (opt-in): `/llms.txt` from the built pages, grouped by section.
 - `markdown` (opt-in): `/<section>/<id>.md` for the named collections, linked from each page.

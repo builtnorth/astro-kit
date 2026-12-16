@@ -17,7 +17,7 @@ import { llmsTxt } from "./llms/llms.ts";
 import { resolveOptions, type KitOptions, type ResolvedOptions } from "./options.ts";
 import { checkRedirects, redirectMap } from "./redirects/redirects.ts";
 import { securityTxt } from "./security-txt/security-txt.ts";
-import { sitemapXml } from "./sitemap/sitemap.ts";
+import { sitemapFiles } from "./sitemap/sitemap.ts";
 
 export type { KitOptions, ResolvedOptions } from "./options.ts";
 export type { ThirdParty } from "./headers/headers.ts";
@@ -97,9 +97,19 @@ export default function kit(input: KitOptions): AstroIntegration {
 
       "astro:build:done": async ({ dir, logger }) => {
         const root = fileURLToPath(dir);
+        // Every file the sitemap may write, so _redirects can't take one over.
+        const sitemapOwned = !options.sitemap
+          ? []
+          : Object.keys(options.sitemap.groups).length
+            ? [
+                options.sitemap.index,
+                "sitemap-pages.xml",
+                ...Object.values(options.sitemap.groups).map((n) => `sitemap-${n}.xml`),
+              ]
+            : ["sitemap.xml"];
         const owned = [
           options.robots && "/robots.txt",
-          options.sitemap && "/sitemap.xml",
+          ...sitemapOwned.map((f) => `/${f}`),
           options.llmsTxt && "/llms.txt",
           ...(options.icons ? [...ICON_FILES, "icon.svg"].map((f) => `/${f}`) : []),
           securityContact.length > 0 && "/.well-known/security.txt",
@@ -136,8 +146,9 @@ export default function kit(input: KitOptions): AstroIntegration {
           done.push(`_headers (${pages.length} pages)`, "worker.ts");
         }
         if (options.sitemap) {
-          await writeFile(join(root, "sitemap.xml"), sitemapXml(pages, options.sitemap));
-          done.push("sitemap.xml");
+          const files = sitemapFiles(pages, options.sitemap, options.site.url);
+          for (const [file, body] of Object.entries(files)) await writeFile(join(root, file), body);
+          done.push(...Object.keys(files));
         }
         if (options.llmsTxt) {
           await writeFile(

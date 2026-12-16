@@ -57,7 +57,7 @@ Each feature is `true` (its defaults), `false` (off) or its options.
 | `site`         | needed  | Name, live URL, description, email, profiles: used by every feature                             |
 | `headers`      | on      | `_headers` with a strict CSP (inline-script hashes) and security headers, plus the nonce Worker |
 | `robots`       | on      | `/robots.txt`: one group for every crawler, the sitemap line                                    |
-| `sitemap`      | on      | `/sitemap.xml` from the built pages, with each page's own last change as lastmod                |
+| `sitemap`      | on      | `/sitemap.xml` from the built pages, with each page's own last change as lastmod; opt-in groups |
 | `indexNow`     | on      | After a deploy, the deploy script tells IndexNow which pages changed. Needs `{ key }`           |
 | `llmsTxt`      | off     | `/llms.txt` from the built pages, grouped by section                                            |
 | `markdown`     | off     | A Markdown version of each entry of the named collections, linked from its page                 |
@@ -177,6 +177,22 @@ Built from the pages themselves after the build: every page with a canonical URL
 noindex, so a new page is listed and a noindex page left out without a list to keep. lastmod is
 the page's `updated` date (passed to `Head`); pages without a real date get none, since Google
 only trusts lastmod while it stays accurate.
+
+A site with many pages of different kinds can split the sitemap by section, so Search Console
+reports how many of each kind are indexed:
+
+```ts
+sitemap: {
+  groups: { "/guides/": "guides", "/tools/": "tools" },
+  index: "sitemap-index.xml", // the default
+}
+```
+
+That writes `sitemap-guides.xml`, `sitemap-tools.xml`, `sitemap-pages.xml` (every page outside
+the groups) and the index listing them, each entry with its newest lastmod. A page goes in the
+group with the longest matching path, and a group with no pages is left out. robots.txt, the
+`<link rel="sitemap">` tag and the QA crawler point to the index; submit the index in Search
+Console. Without `groups` the site has one `/sitemap.xml`, as before.
 
 ### indexNow
 
