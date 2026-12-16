@@ -270,6 +270,9 @@ chains (`/a -> /b -> /c`: point `/a` at `/c`), and within Cloudflare's limits (2
 100 dynamic rules, 1000 characters a line), past which it ignores the file. Rules with `*` or
 `:placeholders` and targets on other domains are checked for format only.
 
+`redirects: { ignore: ["/embed/"] }` leaves targets under those paths unchecked, for pages
+published outside this build. Chains, loops and the format are still checked.
+
 Migrating a site: export the old URLs, write one line per moved page, and let the build tell you
 which targets don't exist yet. A redirect of a file the kit writes (`/sitemap.xml`,
 `/robots.txt`...) always fails, even with this check off.

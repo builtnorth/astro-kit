@@ -175,7 +175,9 @@ export default function kit(input: KitOptions): AstroIntegration {
           const files = await readFiles(root);
           const problems = [
             ...(options.redirects
-              ? checkRedirects(redirects, files).map((p) => `_redirects ${p}`)
+              ? checkRedirects(redirects, files, options.redirects.ignore).map(
+                  (p) => `_redirects ${p}`,
+                )
               : []),
             ...(options.links
               ? checkLinks(pages, {

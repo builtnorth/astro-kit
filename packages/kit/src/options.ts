@@ -172,7 +172,11 @@ const links = z.strictObject({
   ignore: z.array(z.string().startsWith("/")).default([]),
 });
 
-const redirects = z.strictObject({});
+const redirects = z.strictObject({
+  /** Target paths to leave unchecked, by prefix: pages published outside this build. Chains,
+   * loops and format are still checked. */
+  ignore: z.array(z.string().startsWith("/")).default([]),
+});
 
 const color = z.string().regex(/^#[0-9a-f]{6}$/i, 'a hex colour like "#ffffff"');
 

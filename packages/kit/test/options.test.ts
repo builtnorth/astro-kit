@@ -26,7 +26,7 @@ describe("resolveOptions", () => {
       llmsTxt: false,
       markdown: false,
       links: { ignore: [] },
-      redirects: {},
+      redirects: { ignore: [] },
       icons: false,
       securityTxt: { contact: [] },
       verification: {},
@@ -207,6 +207,11 @@ describe("resolveOptions", () => {
       ["map not a URL", business({ map: "somewhere" }), /at site\.business\.map/],
       ["links.ignore without /", { links: { ignore: ["admin/"] } }, /at links\.ignore\[0\]/],
       ["unknown redirects key", { redirects: { check: false } }, /"check"\s+→ at redirects/],
+      [
+        "redirects.ignore without /",
+        { redirects: { ignore: ["embed/"] } },
+        /at redirects\.ignore\[0\]/,
+      ],
       ["icons: true (no source)", { icons: true }, /at icons\.source/],
       ["icon source not svg/png", { icons: { source: "logo.jpg" } }, /at icons\.source/],
       [

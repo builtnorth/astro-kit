@@ -49,7 +49,7 @@ export function parseRedirects(text: string): { rules: Redirect[]; problems: str
 }
 
 /** Every problem with the site's `_redirects`, or none. */
-export function checkRedirects(text: string, files: Set<string>): string[] {
+export function checkRedirects(text: string, files: Set<string>, ignore: string[] = []): string[] {
   const { rules, problems } = parseRedirects(text);
   const sources = new Map<string, Redirect>();
   for (const r of rules) {
@@ -69,7 +69,7 @@ export function checkRedirects(text: string, files: Set<string>): string[] {
       problems.push(
         `${at}: ${r.from} -> ${r.to} -> ${next.to} is a chain; point ${r.from} at ${next.to}`,
       );
-    else if (!served(pathOf(r.to), files))
+    else if (!served(pathOf(r.to), files) && !ignore.some((p) => pathOf(r.to).startsWith(p)))
       problems.push(
         `${at}: ${r.from} -> ${r.to}, which isn't in the build` +
           (served(`${pathOf(r.to)}/`, files) ? ` (the page is ${pathOf(r.to)}/)` : ""),

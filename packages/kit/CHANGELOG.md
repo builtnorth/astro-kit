@@ -4,6 +4,13 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
+## 0.2.1 (unreleased)
+
+### Features
+
+- `redirects.ignore`: target paths left unchecked, for pages published outside the build. Chains,
+  loops and the format are still checked.
+
 ## 0.2.0 (2026-12-15)
 
 Renamed to `@siratik/astro-kit`, with one integration, `kit()`, whose options turn each feature

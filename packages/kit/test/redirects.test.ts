@@ -73,6 +73,26 @@ describe("checkRedirects", () => {
     expect(checkRedirects(`# ok\n${line}\n/a /about/\n/b /c/ 308\n`, FILES)).toEqual([]);
   });
 
+  // Pages published after the build (an app deployed under /embed/) aren't in the build, so
+  // redirects to them would fail it; ignoring them must not hide a real missing target, or a
+  // chain, which costs a hop whether or not the target is built.
+  it("skips the missing-target check only under ignored paths, and still reports chains there", () => {
+    const text = [
+      "/tool /embed/tool/ 301",
+      "/gone /missing/ 301",
+      "/old /embed/app/ 301",
+      "/embed/app/ /about/ 301",
+    ].join("\n");
+    expect(checkRedirects(text, FILES, ["/embed/"])).toEqual([
+      "line 2: /gone -> /missing/, which isn't in the build",
+      "line 3: /old -> /embed/app/ -> /about/ is a chain; point /old at /about/",
+    ]);
+    // Without the ignore, the same unbuilt target is reported.
+    expect(checkRedirects("/tool /embed/tool/ 301", FILES)).toEqual([
+      "line 1: /tool -> /embed/tool/, which isn't in the build",
+    ]);
+  });
+
   // Past these counts Cloudflare ignores the rules beyond its limit.
   it("reports more than 2000 static or 100 dynamic rules", () => {
     const rules = (n: number, rule: (i: number) => string) =>
