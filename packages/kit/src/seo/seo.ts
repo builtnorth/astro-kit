@@ -236,3 +236,28 @@ export function ldJson(graph: Json[]): string {
     .replaceAll(LINE_SEPARATOR, "\\u2028")
     .replaceAll(PARAGRAPH_SEPARATOR, "\\u2029");
 }
+
+/**
+ * Chrome's speculation rules: prerender same-site links once the visitor shows intent (hover,
+ * pointer down), except under the excluded paths, downloads, new-tab and nofollow links.
+ * Prerendering runs the page's scripts early, so exclude anything with side effects.
+ */
+export function speculationRules(exclude: string[]): string {
+  for (const path of exclude)
+    if (!/^\/[^\s*]*$/.test(path))
+      throw new Error(`astro-kit speculation: exclude "${path}" must be a path like "/embed/"`);
+  return JSON.stringify({
+    prerender: [
+      {
+        where: {
+          and: [
+            { href_matches: "/*" },
+            ...exclude.map((path) => ({ not: { href_matches: `${path}*` } })),
+            { not: { selector_matches: "[download], [target=_blank], [rel~=nofollow]" } },
+          ],
+        },
+        eagerness: "moderate",
+      },
+    ],
+  }).replace(/</g, "\\u003c");
+}

@@ -19,7 +19,7 @@ describe("resolveOptions", () => {
   it("resolves a site with only `site` to every feature's default", () => {
     expect(resolveOptions({ site })).toStrictEqual({
       site: { ...site, social: [], language: "en-US", organizationType: "Organization" },
-      headers: { thirdParties: [], sources: {} },
+      headers: { thirdParties: [], sources: {}, paths: {} },
       robots: { disallow: [], blockAiTraining: false },
       sitemap: { exclude: [], groups: {}, index: "sitemap-index.xml" },
       indexNow: {},
@@ -130,6 +130,16 @@ describe("resolveOptions", () => {
         /the index can't share a name/,
       ],
       [
+        "sitemap index named like the pages file",
+        { sitemap: { groups: { "/a/": "x" }, index: "sitemap-pages.xml" } },
+        /the index can't share a name/,
+      ],
+      [
+        "sitemap index not an .xml name",
+        { sitemap: { index: "../index.xml" } },
+        /at sitemap\.index/,
+      ],
+      [
         "section not a path",
         { llmsTxt: { sections: { posts: "Posts" } } },
         /at llmsTxt\.sections\.posts/,
@@ -143,6 +153,21 @@ describe("resolveOptions", () => {
         "unknown directive",
         { headers: { sources: { "report-uri": ["/r"] } } },
         /"report-uri"\s+→ at headers\.sources/,
+      ],
+      [
+        "headers section not a path",
+        { headers: { paths: { "/apps": { csp: { "default-src": ["'self'"] } } } } },
+        /at headers\.paths/,
+      ],
+      [
+        "headers section with no default-src",
+        { headers: { paths: { "/apps/": { csp: {} } } } },
+        /needs a default-src[^]*at headers\.paths\["\/apps\/"\]\.csp/,
+      ],
+      [
+        "unknown directive in a headers section",
+        { headers: { paths: { "/apps/": { csp: { "report-uri": ["/r"] } } } } },
+        /"report-uri"\s+→ at headers\.paths/,
       ],
       [
         "lowercase country",

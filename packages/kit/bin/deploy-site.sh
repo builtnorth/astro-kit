@@ -14,6 +14,14 @@
 #                    `install` service running `pnpm -s build`)
 #   DEPLOY_REQUIRE   more files the build must contain, space-separated (default: none),
 #                    for the features the site has on: "robots.txt _headers worker.ts sitemap.xml"
+#   DEPLOY_CHECKS    a command that must pass after the build, before anything is published
+#                    (default: none), like "sh scripts/check-placeholders.sh && pnpm test:a11y"
+#   DEPLOY_KEEP      folders published another way that this deploy keeps from the `site`
+#                    branch, space-separated (default: none), like "embed". Each must already be
+#                    on the branch, and the build must not make it. The security headers are
+#                    rewritten over the whole folder, so their pages get their own hashes.
+#   DEPLOY_NODE      how to run Node for that rewrite (default: Docker Compose `install`)
+#   DEPLOY_INDEXNOW  0 to leave IndexNow to be pinged by hand (default: 1)
 #
 # With --push it then waits until Cloudflare serves this build, checks the live security headers
 # (when the build has _headers), and pings IndexNow with the pages that changed.
@@ -43,6 +51,20 @@ sh -c "$build" >/dev/null
 for f in $required; do
   [ -s "$dist/$f" ] || { echo "Build is missing $f; not publishing." >&2; exit 1; }
 done
+if [ -n "${DEPLOY_CHECKS:-}" ]; then
+  echo "Running the pre-publish checks…"
+  sh -c "$DEPLOY_CHECKS" || { echo "A pre-publish check failed; not publishing." >&2; exit 1; }
+fi
+keep=${DEPLOY_KEEP:-}
+for f in $keep; do
+  case "$f" in
+    "" | *..* | /* | */*) echo "DEPLOY_KEEP: \"$f\" must be a top-level folder name." >&2; exit 2 ;;
+  esac
+  [ ! -e "$dist/$f" ] || {
+    echo "The build has $f/, which this deploy keeps from the site branch; not publishing." >&2
+    exit 1
+  }
+done
 site_url=$(sed -n 's/^url=//p' "$dist/.siratik-deploy")
 indexnow_key=$(sed -n 's/^indexnow_key=//p' "$dist/.siratik-deploy")
 has_headers=""
@@ -54,7 +76,10 @@ note=""
 [ -z "$(git status --porcelain)" ] || note=" (with uncommitted changes)"
 
 wt=$(mktemp -d)
-cleanup() { git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"; }
+cleanup() {
+  git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  for f in $keep; do rm -rf "${dist:?}/$f"; done
+}
 trap cleanup EXIT
 
 if git show-ref --verify --quiet refs/heads/site; then
@@ -64,6 +89,23 @@ elif git ls-remote --exit-code --heads origin site >/dev/null 2>&1; then
   git worktree add -q -b site "$wt" origin/site
 else
   git worktree add -q --orphan -b site "$wt"
+fi
+
+# Kept folders join the build first, so the headers can be written over everything.
+for f in $keep; do
+  [ -d "$wt/$f" ] || {
+    echo "The site branch has no $f/ to keep (DEPLOY_KEEP); not publishing." >&2
+    exit 1
+  }
+  cp -R "$wt/$f" "$dist/$f"
+done
+if [ -n "$keep" ] && [ -n "$has_headers" ]; then
+  kit=$(cd "$(dirname "$0")/.." && pwd)
+  kit=${kit#"$root"/}
+  cli="$kit/dist/headers/cli.js"
+  [ -f "$root/$cli" ] || cli="$kit/src/headers/cli.ts"
+  node=${DEPLOY_NODE:-docker compose run --rm --no-deps install node}
+  sh -c "$node $cli $dist" >/dev/null || { echo "Couldn't rewrite _headers; not publishing." >&2; exit 1; }
 fi
 
 # Replace everything with the new build.
@@ -115,8 +157,13 @@ if [ "${1:-}" = "--push" ]; then
   fi
 
   # Only pages whose content changed; a failed ping doesn't undo a live deploy.
-  sh "$(dirname "$0")/indexnow.sh" "$wt" "$site_url" "$indexnow_key" ||
-    echo "IndexNow ping failed; the site is live anyway." >&2
+  if [ "${DEPLOY_INDEXNOW:-1}" = "0" ]; then
+    echo "IndexNow not pinged (DEPLOY_INDEXNOW=0). To ping it:"
+    echo "  sh $(dirname "$0")/indexnow.sh <site-branch-checkout> $site_url <key> <from> <to>"
+  else
+    sh "$(dirname "$0")/indexnow.sh" "$wt" "$site_url" "$indexnow_key" ||
+      echo "IndexNow ping failed; the site is live anyway." >&2
+  fi
 else
   echo "Not pushed. To go live: sh scripts/deploy-site.sh --push  (or: git push origin site)"
 fi

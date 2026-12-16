@@ -114,6 +114,28 @@ Third parties: `cloudflare-analytics`, `hcaptcha`, `turnstile`, `calendly`, `web
 `web3forms` only opens `form-action` for sites that post there; the form component does not
 know about it. Add a new preset to `src/headers/headers.ts` when a second site needs it.
 
+A section can have its own policy in place of the site's, such as embedded apps that must not
+reach the network or be indexed:
+
+```ts
+headers: {
+  paths: {
+    "/embed/": {
+      // The section's whole CSP: nothing from the site's policy carries over.
+      csp: { "default-src": ["'none'"], "style-src": ["'unsafe-inline'"], "img-src": ["data:"] },
+      headers: { "X-Robots-Tag": "noindex" },
+    },
+  },
+}
+```
+
+Its pages' inline scripts are hashed into its own `script-src`, not the site's. The section's
+`csp` must set `default-src`, since nothing from the site's policy applies. The block is
+written after the site's and drops the site's CSP (`! Content-Security-Policy`), and any other
+header it sets the site also sends, so Cloudflare doesn't combine the two. Pages added to a
+section after the build (published separately) are hashed when the deploy keeps them
+(`DEPLOY_KEEP`, below).
+
 The build fails rather than writing a broken policy if a source contains anything that could
 break out of the policy (spaces, `;`, quotes), or if the CSP line reaches 2000 characters
 (Cloudflare silently drops longer lines, which would remove the whole policy). Fewer inline
@@ -215,6 +237,8 @@ llmsTxt: { intro: "A paragraph about the business.", sections: { "/services/": "
 [llms.txt](https://llmstxt.org) for AI tools, built from the pages: the site's summary, then
 each page's title and description under its section (the rest under "Pages"). Off by default:
 no AI provider documents reading it, so it's for sites that want it. `Head` links to it.
+Sections are listed in the order given, then "Pages". `exclude: ["/legal/"]` leaves out those
+pages and everything under them.
 
 ### markdown
 
@@ -331,17 +355,25 @@ import share from "../assets/share.png";
 </head>
 ```
 
-| Prop                   | Notes                                                                |
-| ---------------------- | -------------------------------------------------------------------- |
-| `title`, `description` | The title gets " \| site name" unless it already has it              |
-| `path`                 | The canonical path, with a trailing slash                            |
-| `logo`, `defaultImage` | The organisation's logo, and the link preview when a page has none   |
-| `image`, `imageAlt`    | The page's own link preview, cropped to 1200x630                     |
-| `ogType`               | `"website"` or `"article"`                                           |
-| `noindex`              | Out of search and the sitemap: 404s, confirmations                   |
-| `crumbs`               | Breadcrumbs, home left out                                           |
-| `jsonLd`               | The page's own nodes, from `seo` (below)                             |
-| `published`, `updated` | Article dates; `updated` (else `published`) is the sitemap's lastmod |
+| Prop                   | Notes                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`, `description` | The title gets " \| site name" unless it already has it                                                                                        |
+| `path`                 | The canonical path, with a trailing slash                                                                                                      |
+| `logo`, `defaultImage` | The organisation's logo, and the link preview when a page has none                                                                             |
+| `image`, `imageAlt`    | The page's own link preview, cropped to 1200x630                                                                                               |
+| `ogType`               | `"website"` or `"article"`                                                                                                                     |
+| `noindex`              | Out of search and the sitemap: 404s, confirmations                                                                                             |
+| `crumbs`               | Breadcrumbs, home left out                                                                                                                     |
+| `jsonLd`               | The page's own nodes, from `seo` (below)                                                                                                       |
+| `published`, `updated` | Article dates; `updated` (else `published`) is the sitemap's lastmod                                                                           |
+| `markdown`             | A Markdown version the site makes itself (`"/guides/a/b.md"`); wins over the `markdown` option                                                 |
+| `imageBackground`      | A colour to flatten a transparent link preview onto                                                                                            |
+| `viewport`             | The viewport meta's content, when the layout needs more than the default                                                                       |
+| `speculation`          | `{ exclude?: ["/embed/"] }`: prerender same-site links on intent (off by default); downloads, new-tab and nofollow links are never prerendered |
+
+Head writes `<meta charset>` and the viewport, so the layout shouldn't. The speculation rules are
+an inline script, hashed into the CSP like any other; exclude paths whose pages have side effects
+when they load.
 
 ## JSON-LD for pages
 
@@ -420,11 +452,25 @@ DEPLOY_REQUIRE="robots.txt _headers worker.ts sitemap.xml" \
   exec sh node_modules/@siratik/astro-kit/bin/deploy-site.sh "$@"
 ```
 
-| Setting          | Default                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `DEPLOY_DIST`    | `dist`                                                                                     |
-| `DEPLOY_BUILD`   | `docker compose run --rm --no-deps install pnpm -s build`                                  |
-| `DEPLOY_REQUIRE` | none (always required: `index.html 404.html wrangler.jsonc .assetsignore .siratik-deploy`) |
+| Setting           | Default                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------- |
+| `DEPLOY_DIST`     | `dist`                                                                                       |
+| `DEPLOY_BUILD`    | `docker compose run --rm --no-deps install pnpm -s build`                                    |
+| `DEPLOY_REQUIRE`  | none (always required: `index.html 404.html wrangler.jsonc .assetsignore .siratik-deploy`)   |
+| `DEPLOY_CHECKS`   | none: a command that must pass after the build, before anything is published                 |
+| `DEPLOY_KEEP`     | none: top-level folders published another way, kept from the `site` branch                   |
+| `DEPLOY_NODE`     | `docker compose run --rm --no-deps install node`: runs the headers rewrite for `DEPLOY_KEEP` |
+| `DEPLOY_INDEXNOW` | `1`; `0` leaves IndexNow to be pinged by hand                                                |
+
+Before publishing it runs `DEPLOY_CHECKS` (an accessibility suite, a placeholder check) and stops
+if it fails.
+
+`DEPLOY_KEEP` is for folders the site's build doesn't make, published by another script to the same
+branch (embedded apps, say). Each one must already be on the branch, and the build must not make it,
+or the deploy stops rather than delete it. They join the build before it's committed, and
+`_headers` is rewritten over the whole folder in the container (`src/headers/cli.ts`, with the
+options the build saved in `.siratik-headers.json`), so their pages get their own hashes under
+`headers.paths`.
 
 Without `--push` it builds and commits to the local `site` branch only. With `--push` it pushes,
 then:
@@ -434,7 +480,7 @@ then:
    leaves the old site up without a word;
 2. checks the live home page has the six security headers and a CSP nonce (when the build has
    `_headers`);
-3. runs `bin/indexnow.sh` with the pages whose content changed.
+3. runs `bin/indexnow.sh` with the pages whose content changed, unless `DEPLOY_INDEXNOW=0`.
 
 Cloudflare Workers Builds deploys each new commit on `site` (production branch `site`, no build
 command).

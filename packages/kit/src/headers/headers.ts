@@ -81,11 +81,23 @@ export const THIRD_PARTIES = {
 
 export type ThirdParty = keyof typeof THIRD_PARTIES;
 
+/** A section with its own policy in place of the site's. */
+export interface PathHeaders {
+  /** The section's whole CSP. Its own inline scripts' hashes are added to script-src. */
+  csp: Sources;
+  /** Other headers for the section ("X-Robots-Tag": "noindex"). One the site also sends is
+   * replaced, not combined with the site's. */
+  headers?: Record<string, string>;
+}
+
 export interface HeadersOptions {
   /** Third parties the site's pages use. */
   thirdParties?: ThirdParty[];
   /** Extra sources per directive, for anything the third-party list doesn't cover. */
   sources?: Sources;
+  /** Sections with their own headers, by path: { "/embed/": { csp, headers } }. Their pages
+   * are hashed apart from the site's. */
+  paths?: Record<string, PathHeaders>;
 }
 
 const BASE: Record<Directive, string[]> = {
@@ -130,21 +142,27 @@ export function inlineScriptHashes(html: string[]): string[] {
   return [...hashes].sort();
 }
 
+/** Adds checked sources to a policy. Throws on an unknown directive or a bad source. */
+function addSources(policy: Record<Directive, string[]>, extra: Sources, from: string): void {
+  for (const [directive, sources] of Object.entries(extra)) {
+    if (!DIRECTIVES.includes(directive as Directive))
+      throw new Error(`astro-kit headers: unknown CSP directive "${directive}" in ${from}`);
+    for (const source of sources ?? []) {
+      if (!PRINTABLE.test(source) || !SOURCE.test(source))
+        throw new Error(`astro-kit headers: invalid CSP source "${source}" in ${from}`);
+      const list = policy[directive as Directive];
+      if (!list.includes(source)) list.push(source);
+    }
+  }
+}
+
+const written = (policy: Record<Directive, string[]>) =>
+  DIRECTIVES.filter((d) => policy[d].length).map((d) => `${d} ${policy[d].join(" ")}`);
+
 /** The site's Content-Security-Policy value. Throws on an unknown third party or a bad source. */
 export function contentSecurityPolicy(html: string[], options: HeadersOptions = {}): string {
   const policy = structuredClone(BASE);
-  const add = (extra: Sources, from: string) => {
-    for (const [directive, sources] of Object.entries(extra)) {
-      if (!DIRECTIVES.includes(directive as Directive))
-        throw new Error(`astro-kit headers: unknown CSP directive "${directive}" in ${from}`);
-      for (const source of sources ?? []) {
-        if (!PRINTABLE.test(source) || !SOURCE.test(source))
-          throw new Error(`astro-kit headers: invalid CSP source "${source}" in ${from}`);
-        const list = policy[directive as Directive];
-        if (!list.includes(source)) list.push(source);
-      }
-    }
-  };
+  const add = (extra: Sources, from: string) => addSources(policy, extra, from);
   for (const name of options.thirdParties ?? []) {
     if (!Object.hasOwn(THIRD_PARTIES, name))
       throw new Error(`astro-kit headers: unknown third party "${name}"`);
@@ -154,23 +172,84 @@ export function contentSecurityPolicy(html: string[], options: HeadersOptions = 
   for (const hash of inlineScriptHashes(html))
     if (!policy["script-src"].includes(hash)) policy["script-src"].push(hash);
 
-  return [
-    ...DIRECTIVES.filter((d) => policy[d].length).map((d) => `${d} ${policy[d].join(" ")}`),
-    "upgrade-insecure-requests",
-  ].join("; ");
+  return [...written(policy), "upgrade-insecure-requests"].join("; ");
 }
 
-/** The whole `_headers` file. Throws if the CSP line is too long for Cloudflare. */
-export function headersFile(html: string[], options: HeadersOptions = {}): string {
-  const cspLine = `  Content-Security-Policy: ${contentSecurityPolicy(html, options)}`;
-  if (cspLine.length >= MAX_LINE)
+/** A section's own policy: exactly its sources, plus its inline scripts' hashes. */
+export function pathPolicy(html: string[], csp: Sources, path: string): string {
+  const policy = Object.fromEntries(DIRECTIVES.map((d) => [d, [] as string[]])) as Record<
+    Directive,
+    string[]
+  >;
+  addSources(policy, csp, `paths["${path}"]`);
+  // An empty policy would drop the site's CSP and put nothing in its place.
+  if (!policy["default-src"].length)
     throw new Error(
-      `astro-kit headers: the CSP line is ${cspLine.length} characters; Cloudflare drops lines ` +
-        `of ${MAX_LINE} or more. Move inline scripts into files (fewer hashes) or trim sources.`,
+      `astro-kit headers: paths["${path}"].csp needs a default-src ("'none'", "'self'")`,
     );
+  for (const hash of inlineScriptHashes(html))
+    if (!policy["script-src"].includes(hash)) policy["script-src"].push(hash);
+  return written(policy).join("; ");
+}
+
+/** Headers the site's /* block sends, which a section replaces rather than combines with. */
+const SITE_HEADERS = [
+  "Content-Security-Policy",
+  "X-Content-Type-Options",
+  "X-Frame-Options",
+  "Referrer-Policy",
+  "Permissions-Policy",
+  "Strict-Transport-Security",
+];
+
+const HEADER_NAME = /^[A-Za-z0-9-]+$/;
+const HEADER_VALUE = /^[\x20-\x7e]+$/;
+
+function cspLine(csp: string, where: string): string {
+  const line = `  Content-Security-Policy: ${csp}`;
+  if (line.length >= MAX_LINE)
+    throw new Error(
+      `astro-kit headers: the CSP line for ${where} is ${line.length} characters; Cloudflare ` +
+        `drops lines of ${MAX_LINE} or more. Move inline scripts into files (fewer hashes) or trim sources.`,
+    );
+  return line;
+}
+
+/** A section's block, written after the site's so `! Name` can drop what it replaces. */
+function pathBlock(path: string, section: PathHeaders, html: string[]): string[] {
+  const extra = Object.entries(section.headers ?? {});
+  for (const [name, value] of extra) {
+    if (!HEADER_NAME.test(name) || !HEADER_VALUE.test(value))
+      throw new Error(`astro-kit headers: invalid header "${name}" in paths["${path}"]`);
+    if (name.toLowerCase() === "content-security-policy")
+      throw new Error(`astro-kit headers: set paths["${path}"].csp, not a CSP header`);
+  }
+  const replaced = SITE_HEADERS.filter(
+    (h) =>
+      h === "Content-Security-Policy" ||
+      extra.some(([name]) => name.toLowerCase() === h.toLowerCase()),
+  );
+  return [
+    `${path}*`,
+    ...replaced.map((h) => `  ! ${h}`),
+    cspLine(pathPolicy(html, section.csp, path), `paths["${path}"]`),
+    ...extra.map(([name, value]) => `  ${name}: ${value}`),
+    "",
+  ];
+}
+
+/**
+ * The whole `_headers` file. `html` is the site's pages; `pathHtml` each section's own pages,
+ * by its path in `options.paths`. Throws if a CSP line is too long for Cloudflare.
+ */
+export function headersFile(
+  html: string[],
+  options: HeadersOptions = {},
+  pathHtml: Record<string, string[]> = {},
+): string {
   return [
     "/*",
-    cspLine,
+    cspLine(contentSecurityPolicy(html, options), "the site"),
     "  X-Content-Type-Options: nosniff",
     "  X-Frame-Options: DENY",
     "  Referrer-Policy: strict-origin-when-cross-origin",
@@ -181,5 +260,14 @@ export function headersFile(html: string[], options: HeadersOptions = {}): strin
     "/_astro/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "",
+    ...Object.entries(options.paths ?? {}).flatMap(([path, section]) =>
+      pathBlock(path, section, pathHtml[path] ?? []),
+    ),
   ].join("\n");
+}
+
+/** The section a built file belongs to: the longest `paths` key it sits under, if any. */
+export function sectionOf(file: string, paths: string[]): string | undefined {
+  const url = `/${file.replaceAll("\\", "/")}`;
+  return [...paths].sort((a, b) => b.length - a.length).find((p) => url.startsWith(p));
 }

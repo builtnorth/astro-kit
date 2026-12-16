@@ -3,6 +3,8 @@ import {
   contentSecurityPolicy,
   headersFile,
   inlineScriptHashes,
+  sectionOf,
+  type PathHeaders,
   type Sources,
   type ThirdParty,
 } from "../src/headers/headers.ts";
@@ -222,5 +224,102 @@ describe("headersFile", () => {
   it("throws instead of writing a CSP line Cloudflare would drop", () => {
     const pages = Array.from({ length: 40 }, (_, i) => `<script>window.s${i}=${i}</script>`);
     expect(() => headersFile(pages, { thirdParties: ALL })).toThrow(/Cloudflare drops lines/);
+  });
+});
+
+describe("headersFile with per-path sections", () => {
+  const SITE = [`<script>alert(1)</script>`];
+  const APP = [`<script>console.log("a")</script>`];
+
+  // A section's pages run under the section's policy only. If the site's CSP or any header the
+  // section replaces were left on, Cloudflare would send both and the browser would enforce
+  // the stricter one, breaking the section; if the site's base leaked in, the section would
+  // allow sources it never asked for.
+  it("writes each section after the site, replacing the site's CSP and any header it resets", () => {
+    const options = {
+      paths: {
+        "/apps/": {
+          csp: { "default-src": ["'self'"], "frame-ancestors": ["https://partner.example"] },
+          headers: { "x-frame-options": "SAMEORIGIN", "X-Robots-Tag": "noindex" },
+        },
+      },
+    };
+    const file = headersFile(SITE, options, { "/apps/": APP });
+    expect(file.startsWith(headersFile(SITE))).toBe(true);
+    expect(file.slice(headersFile(SITE).length).split("\n")).toEqual([
+      "",
+      "/apps/*",
+      "  ! Content-Security-Policy",
+      "  ! X-Frame-Options",
+      `  Content-Security-Policy: default-src 'self'; script-src ${LOG}; frame-ancestors https://partner.example`,
+      "  x-frame-options: SAMEORIGIN",
+      "  X-Robots-Tag: noindex",
+      "",
+    ]);
+    // The site's CSP hashes only the site's own pages.
+    expect(parse(cspLine(file)).get("script-src")).toEqual(["'self'", ALERT]);
+  });
+
+  // Each of these would let a site's config write a broken or injected _headers file: a new
+  // line starts a new rule, a CSP sent as a plain header skips every source check, and a
+  // too-long CSP line is dropped by Cloudflare, leaving the section with no CSP at all.
+  it("throws on a header or CSP that could break or empty the section's rules", () => {
+    const SELF = { "default-src": ["'self'"] };
+    const section = (s: Record<string, unknown>) => () =>
+      headersFile([], { paths: { "/apps/": { csp: SELF, ...(s as Partial<PathHeaders>) } } }, {});
+    const many = Array.from({ length: 40 }, (_, i) => `<script>window.s${i}=${i}</script>`);
+    const cases: [string, () => string, RegExp][] = [
+      [
+        "bad header name",
+        section({ headers: { "X Bad": "1" } }),
+        /astro-kit headers: invalid header/,
+      ],
+      ["header name with a colon", section({ headers: { "X-A:": "1" } }), /invalid header/],
+      [
+        "value with a newline",
+        section({ headers: { "X-A": "1\n/*\n  X-Frame-Options: ALLOWALL" } }),
+        /invalid header/,
+      ],
+      ["value with a control char", section({ headers: { "X-A": "a\u0000b" } }), /invalid header/],
+      [
+        "CSP as a plain header",
+        section({ headers: { "content-security-policy": "default-src *" } }),
+        /astro-kit headers: set paths\["\/apps\/"\]\.csp/,
+      ],
+      [
+        "bad CSP source",
+        section({ csp: { "script-src": ["'self'; script-src *"] } }),
+        /astro-kit headers: invalid CSP source/,
+      ],
+      [
+        "unknown CSP directive",
+        section({ csp: { "report-uri": ["/r"] } }),
+        /astro-kit headers: unknown CSP directive/,
+      ],
+      [
+        "section CSP line too long",
+        () => headersFile([], { paths: { "/apps/": { csp: SELF } } }, { "/apps/": many }),
+        /astro-kit headers: the CSP line for paths\["\/apps\/"\].*Cloudflare drops lines/,
+      ],
+      // Without default-src the block drops the site's CSP and sends next to nothing in its place.
+      [
+        "section CSP with no default-src",
+        section({ csp: { "script-src": ["'self'"] } }),
+        /astro-kit headers: paths\["\/apps\/"\]\.csp needs a default-src/,
+      ],
+      ["empty section CSP", section({ csp: {} }), /needs a default-src/],
+    ];
+    for (const [label, write, error] of cases) expect(write, label).toThrow(error);
+  });
+});
+
+describe("sectionOf", () => {
+  // A page put in the wrong section gets the wrong CSP: blocked scripts, or a looser policy.
+  it("puts a built file in the longest section it sits under, and none for look-alike folders", () => {
+    const paths = ["/apps/", "/apps/admin/"];
+    expect(sectionOf("apps/x/index.html", paths)).toBe("/apps/");
+    expect(sectionOf("apps/admin/index.html", paths)).toBe("/apps/admin/");
+    expect(sectionOf("apps-old/index.html", paths)).toBeUndefined();
+    expect(sectionOf("index.html", paths)).toBeUndefined();
   });
 });

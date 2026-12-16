@@ -85,6 +85,23 @@ const headers = z.strictObject({
   sources: z
     .partialRecord(z.enum(DIRECTIVES as [Directive, ...Directive[]]), z.array(z.string()))
     .default({}),
+  /** Sections with their own policy in place of the site's, by path: embedded apps, a
+   * sandboxed area. Their pages are hashed apart from the site's. */
+  paths: z
+    .record(
+      sectionPath,
+      z.strictObject({
+        /** The section's whole CSP; its inline scripts' hashes are added to script-src. */
+        csp: z
+          .partialRecord(z.enum(DIRECTIVES as [Directive, ...Directive[]]), z.array(z.string()))
+          .refine((csp) => (csp["default-src"] ?? []).length > 0, {
+            message: "needs a default-src, or the section has no policy at all",
+          }),
+        /** Other headers ("X-Robots-Tag": "noindex"); one the site also sends is replaced. */
+        headers: z.record(z.string(), z.string()).default({}),
+      }),
+    )
+    .default({}),
 });
 
 const robots = z.strictObject({
@@ -131,6 +148,8 @@ const llmsTxt = z.strictObject({
   /** Headings for groups of pages, by path: { "/services/": "Services" }. Other pages go
    * under "Pages". */
   sections: z.record(sectionPath, z.string().min(1)).default({}),
+  /** Paths to leave out, with everything under them: { exclude: ["/legal/"] }. */
+  exclude: z.array(sectionPath).default([]),
 });
 
 const markdown = z.strictObject({

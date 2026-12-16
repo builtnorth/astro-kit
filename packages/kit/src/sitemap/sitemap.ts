@@ -86,7 +86,9 @@ export function sitemapFiles(
 
   const files: Record<string, string> = {};
   const entries: Url[] = [];
-  for (const name of [...byName.keys()].sort()) {
+  for (const name of [...byName.keys()].sort((a, b) =>
+    `sitemap-${a}.xml`.localeCompare(`sitemap-${b}.xml`),
+  )) {
     const group = byName.get(name)!;
     const file = `sitemap-${name}.xml`;
     files[file] = urlset(group);

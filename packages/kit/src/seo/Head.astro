@@ -15,7 +15,7 @@ import { getImage } from "astro:assets";
 import { getEntry } from "astro:content";
 import config from "virtual:@siratik/astro-kit/config";
 import { sitemapEntry } from "../sitemap/sitemap.ts";
-import { ldJson, seo, type Crumb, type Json } from "./index.ts";
+import { ldJson, seo, speculationRules, type Crumb, type Json } from "./index.ts";
 
 interface Props {
   title: string;
@@ -39,6 +39,18 @@ interface Props {
   /** When the page was first published and last changed: article dates, and sitemap lastmod. */
   published?: Date;
   updated?: Date;
+  /** The page's Markdown version, for one the site makes itself ("/guides/a/b.md"). Wins over
+   * the `markdown` option's collections. */
+  markdown?: string;
+  /** A colour to flatten a transparent link preview image onto ("#1d3a8a"); previews otherwise
+   * show transparency as black or white. */
+  imageBackground?: string;
+  /** The viewport meta's content, when the layout needs more than the default
+   * ("width=device-width, initial-scale=1, viewport-fit=cover"). */
+  viewport?: string;
+  /** Prerender same-site links the visitor is about to open (Chrome's speculation rules), except
+   * under these paths ("/embed/"), downloads, new-tab and nofollow links. Off by default. */
+  speculation?: { exclude?: string[] };
 }
 
 const {
@@ -55,6 +67,10 @@ const {
   jsonLd = [],
   published,
   updated,
+  markdown: markdownLink,
+  imageBackground,
+  viewport = "width=device-width, initial-scale=1",
+  speculation,
 } = Astro.props;
 
 const pageTitle = seo.pageTitle(title);
@@ -68,13 +84,15 @@ const share = await getImage({
   fit: "cover",
   format: image ? "jpg" : "png",
   quality: 82,
+  ...(imageBackground ? { background: imageBackground } : {}),
 });
+const shareType = image ? "image/jpeg" : "image/png";
 const shareAlt = image ? (imageAlt ?? "") : config.site.name;
 const logoImage = await getImage({ src: logo, format: "png" });
 
-/** The Markdown version, when this page is an entry of a collection that has them. */
-let markdown: string | undefined;
-if (config.markdown && !noindex) {
+/** The Markdown version: the one passed in, else this page's entry in a collection that has them. */
+let markdown: string | undefined = noindex ? undefined : markdownLink;
+if (!markdown && config.markdown && !noindex) {
   for (const [collection, base] of Object.entries(config.markdown.collections)) {
     const id = /^([^/]+)\/$/.exec(path.startsWith(base) ? path.slice(base.length) : "")?.[1];
     if (!id) continue;
@@ -100,7 +118,7 @@ const graph = [
 ---
 
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content={viewport} />
 <title>{pageTitle}</title>
 <meta name="description" content={description} />
 {noindex ? (
@@ -123,6 +141,7 @@ const graph = [
 <meta property="og:image" content={seo.abs(share.src)} />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
+<meta property="og:image:type" content={shareType} />
 {shareAlt && <meta property="og:image:alt" content={shareAlt} />}
 <meta name="twitter:card" content="summary_large_image" />
 {published && <meta property="article:published_time" content={published.toISOString()} />}
@@ -147,4 +166,11 @@ const graph = [
 {config.sitemap && <link rel="sitemap" href={sitemapEntry(config.sitemap)} />}
 {config.llmsTxt && <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />}
 {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="Markdown version" />}
+{speculation && (
+  <script
+    type="speculationrules"
+    is:inline
+    set:html={speculationRules(speculation.exclude ?? [])}
+  />
+)}
 <script type="application/ld+json" set:html={ldJson(graph)} />

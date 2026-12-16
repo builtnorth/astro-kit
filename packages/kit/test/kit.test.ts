@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import kit, { DEPLOY_FILE, type KitOptions } from "../src/index.ts";
 import { headersFile } from "../src/headers/headers.ts";
+import { HEADERS_FILE } from "../src/headers/write.ts";
 import { ICON_FILES } from "../src/icons/icons.ts";
 
 // Hashes worked out outside the code under test (openssl dgst -sha256 -binary | base64).
@@ -161,17 +162,24 @@ describe("kit()", () => {
       expect(log.info).toHaveBeenCalledWith(expect.stringContaining("favicon.ico"));
     });
 
-    // The deploy file is for the deploy script only; served, it would be a public file the
-    // site never meant to publish. The site's own ignore lines must survive.
-    it("lists the deploy file in .assetsignore once, keeping the lines already there", async () => {
+    // The deploy file and the saved headers options are for the deploy script only; served,
+    // they would be public files the site never meant to publish. The site's own ignore lines
+    // must survive.
+    it("lists the deploy and headers files in .assetsignore once, keeping the lines already there", async () => {
+      const ours = `${DEPLOY_FILE}\n${HEADERS_FILE}\n`;
       await build({ site });
-      expect(await read(".assetsignore")).toBe(`${DEPLOY_FILE}\n`);
+      expect(await read(".assetsignore")).toBe(ours);
 
       await writeFile(join(root, ".assetsignore"), "drafts\n*.map");
       await build({ site });
-      expect(await read(".assetsignore")).toBe(`drafts\n*.map\n${DEPLOY_FILE}\n`);
+      expect(await read(".assetsignore")).toBe(`drafts\n*.map\n${ours}`);
       await build({ site });
-      expect(await read(".assetsignore")).toBe(`drafts\n*.map\n${DEPLOY_FILE}\n`);
+      expect(await read(".assetsignore")).toBe(`drafts\n*.map\n${ours}`);
+
+      // A list from before the headers file existed gets only the missing line.
+      await writeFile(join(root, ".assetsignore"), `drafts\n${DEPLOY_FILE}\n`);
+      await build({ site });
+      expect(await read(".assetsignore")).toBe(`drafts\n${ours}`);
     });
 
     // Cloudflare applies _redirects before static files, so a redirect on a file the kit
@@ -206,6 +214,45 @@ describe("kit()", () => {
         "# /robots.txt /about/ 301\n/robots.txt.bak /about/ 301\n",
       );
       await expect(build({ ...on, icons: false })).resolves.toBeDefined();
+    });
+
+    // A section's pages must be hashed into the section's own CSP, not the site's: the site
+    // would otherwise allow the section's scripts, and the section would block its own. The
+    // saved options are what a later deploy rewrites _headers with, so they must be the
+    // resolved ones the build used.
+    it("writes _headers with each section's pages apart, and saves the headers options", async () => {
+      const csp = { "default-src": ["'self'"] };
+      await build({ site, headers: { paths: { "/blog/": { csp } } } });
+      const [siteBlock = "", blogBlock = ""] = (await read("_headers")).split("\n/blog/*\n");
+      expect(siteBlock).toContain(`script-src 'self' ${HOME};`);
+      expect(siteBlock).not.toContain(NESTED);
+      expect(blogBlock).toContain(
+        `  Content-Security-Policy: default-src 'self'; script-src ${NESTED}\n`,
+      );
+      expect(JSON.parse(await read(HEADERS_FILE))).toStrictEqual({
+        thirdParties: [],
+        sources: {},
+        paths: { "/blog/": { csp, headers: {} } },
+      });
+    });
+
+    // Grouped, crawlers start from the index; a redirect on any file the index lists would
+    // hide that whole section from search engines.
+    it("writes every grouped sitemap file, and _redirects can't take any of them over", async () => {
+      const grouped: KitOptions = { site, sitemap: { groups: { "/blog/": "blog" } } };
+      await build(grouped);
+      const files = await readdir(root);
+      for (const file of ["sitemap-index.xml", "sitemap-blog.xml", "sitemap-pages.xml"])
+        expect(files, file).toContain(file);
+      expect(files).not.toContain("sitemap.xml");
+      expect(await read("sitemap-blog.xml")).toContain("<loc>https://example.com/blog/post/</loc>");
+
+      for (const path of ["/sitemap-index.xml", "/sitemap-pages.xml", "/sitemap-blog.xml"]) {
+        await writeFile(join(root, "_redirects"), `${path} /about/ 301\n`);
+        await expect(build(grouped), path).rejects.toThrow(
+          `@siratik/astro-kit: _redirects redirects ${path}, which the kit writes. Remove that line.`,
+        );
+      }
     });
 
     // A broken link or redirect map is a 404 for visitors; the build must stop and list every

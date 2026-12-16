@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AstroIntegration } from "astro";
 import { readFiles, readPages } from "./build/pages.ts";
-import { headersFile } from "./headers/headers.ts";
+import { HEADERS_FILE, writeHeaders } from "./headers/write.ts";
 import { ICON_FILES, writeIcons } from "./icons/icons.ts";
 import { checkLinks } from "./links/links.ts";
 import { llmsTxt } from "./llms/llms.ts";
@@ -128,13 +128,8 @@ export default function kit(input: KitOptions): AstroIntegration {
         const done: string[] = [];
 
         if (options.headers) {
-          await writeFile(
-            join(root, "_headers"),
-            headersFile(
-              pages.map((p) => p.html),
-              options.headers,
-            ),
-          );
+          const count = await writeHeaders(root, options.headers);
+          await writeFile(join(root, HEADERS_FILE), JSON.stringify(options.headers));
           const worker = await readFile(
             fileURLToPath(new URL("./headers/worker.ts", import.meta.url)),
             "utf8",
@@ -143,7 +138,7 @@ export default function kit(input: KitOptions): AstroIntegration {
             join(root, "worker.ts"),
             worker.replace('"__SITE_ORIGIN__"', JSON.stringify(options.site.url)),
           );
-          done.push(`_headers (${pages.length} pages)`, "worker.ts");
+          done.push(`_headers (${count} pages)`, "worker.ts");
         }
         if (options.sitemap) {
           const files = sitemapFiles(pages, options.sitemap, options.site.url);
@@ -207,10 +202,11 @@ export default function kit(input: KitOptions): AstroIntegration {
         );
         const ignore = join(root, ".assetsignore");
         const listed = await readFile(ignore, "utf8").catch(() => "");
-        if (!listed.split("\n").includes(DEPLOY_FILE))
+        const missing = [DEPLOY_FILE, HEADERS_FILE].filter((f) => !listed.split("\n").includes(f));
+        if (missing.length)
           await writeFile(
             ignore,
-            `${listed}${listed && !listed.endsWith("\n") ? "\n" : ""}${DEPLOY_FILE}\n`,
+            `${listed}${listed && !listed.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n`,
           );
 
         logger.info(`wrote ${done.join(", ") || "nothing"}`);

@@ -12,6 +12,8 @@ export function llmsTxt(
     site: { name: string; url: string; description: string; email?: string };
     intro?: string;
     sections: Record<string, string>;
+    /** Paths whose pages stay out ("/legal/"): the page itself and everything under it. */
+    exclude?: string[];
   },
 ): string {
   const suffix = ` | ${o.site.name}`;
@@ -23,7 +25,7 @@ export function llmsTxt(
   ]);
   for (const page of indexable(pages)) {
     const path = new URL(page.canonical).pathname;
-    if (path === "/") continue;
+    if (path === "/" || (o.exclude ?? []).some((p) => path.startsWith(p))) continue;
     const title = (page.title ?? path).replace(suffix, "");
     const href = page.markdown ? new URL(page.markdown, o.site.url).href : page.canonical;
     const prefix = prefixes.find((p) => path.startsWith(p) && path !== p);

@@ -37,11 +37,20 @@ on or off. 0.1.0 was never released, so no site needs to migrate.
   and an index (`sitemap.index`, default `sitemap-index.xml`), so Search Console reports each
   section on its own. robots.txt, the `<link rel="sitemap">` tag and the QA crawler follow it.
 - `indexNow`: the key file, and `bin/indexnow.sh` submitting only pages whose content changed.
-- `llmsTxt` (opt-in): `/llms.txt` from the built pages, grouped by section.
+- `llmsTxt` (opt-in): `/llms.txt` from the built pages, grouped by section. `exclude` leaves out
+  paths.
 - `markdown` (opt-in): `/<section>/<id>.md` for the named collections, linked from each page.
 - `@siratik/astro-kit/content`: `articleFields(image)` for article-like collections, with `faq`.
 - `deploy-site.sh --push` waits until Cloudflare serves the new build, checks the live security
   headers, then pings IndexNow.
+- `deploy-site.sh` settings: `DEPLOY_CHECKS` (must pass before publishing), `DEPLOY_KEEP` (folders
+  published another way, kept from the `site` branch with `_headers` rewritten over them) and
+  `DEPLOY_INDEXNOW=0` (ping by hand).
+- `Head` props: `markdown` (link a Markdown version the site makes itself), `imageBackground`
+  (flatten a transparent link preview), `viewport`, and opt-in `speculation` rules; and
+  `og:image:type`. `entryMarkdown` is exported as `@siratik/astro-kit/markdown`.
+- `headers.paths`: a section with its own CSP and headers in place of the site's, its inline
+  scripts hashed apart from the site's.
 - The Worker marks everything `X-Robots-Tag: noindex` on any host but the live one.
 - `links`: the build fails on an internal link to a page or file it doesn't have, a missing
   trailing slash, or a link through an internal redirect.

@@ -34,6 +34,7 @@
     "./Form.astro": "./src/forms/Form.astro",
     "./seo": "./src/seo/index.ts",
     "./content": "./src/content/fields.ts",
+    "./markdown": "./src/markdown/markdown.ts",
     "./headers": "./src/headers/headers.ts",
     "./qa": "./src/qa/index.ts"
   },
@@ -54,6 +55,10 @@
       "./content": {
         "types": "./dist/content/fields.d.ts",
         "default": "./dist/content/fields.js"
+      },
+      "./markdown": {
+        "types": "./dist/markdown/markdown.d.ts",
+        "default": "./dist/markdown/markdown.js"
       },
       "./headers": {
         "types": "./dist/headers/headers.d.ts",
@@ -83,10 +88,14 @@
   },
   "peerDependencies": {
     "astro": ">=7.0.0 <8.0.0",
-    "@playwright/test": ">=1.50.0"
+    "@playwright/test": ">=1.50.0",
+    "@axe-core/playwright": ">=4.10.0"
   },
   "peerDependenciesMeta": {
     "@playwright/test": {
+      "optional": true
+    },
+    "@axe-core/playwright": {
       "optional": true
     }
   },
@@ -95,6 +104,7 @@
     "astro": "7.4.12",
     "typescript": "6.0.3",
     "vitest": "5.1.0",
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.65.2",
+    "@axe-core/playwright": "4.14.1"
   }
 }
