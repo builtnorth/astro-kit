@@ -1,5 +1,7 @@
 # The `site` branch steps the kit's publish commands share (deploy-site.sh, publish-folder.sh).
 # Sourced, never run: expects `set -eu`, the repo root in $root and as the current folder.
+# Callers run sb_commit and sb_push_wait as `sb_x || ...`, where `set -e` doesn't apply inside the
+# function, so each step that can fail is checked by hand.
 
 # A checkout of the `site` branch in a new folder; sets sb_wt (its path), sb_src, sb_branch and
 # sb_note (what is being published from). $1, when given, is the folder to make it in: inside the
@@ -24,6 +26,12 @@ sb_open() {
   fi
 }
 
+# Stops the whole publish with a message: a failed step must never read as published.
+sb_fail() {
+  echo "$1" >&2
+  exit 1
+}
+
 sb_close() {
   [ -n "${sb_wt:-}" ] || return 0
   git worktree remove --force "$sb_wt" >/dev/null 2>&1 || rm -rf "$sb_wt"
@@ -46,7 +54,7 @@ sb_headers() {
 # Stamps and commits everything in the checkout as "chore: <$1> from <branch> <sha>". Returns 1,
 # committing nothing, when nothing but the stamp would change. Sets sb_stamp.
 sb_commit() {
-  git -C "$sb_wt" add -A
+  git -C "$sb_wt" add -A || sb_fail "Couldn't stage the files on the site branch."
   if git -C "$sb_wt" diff --cached --quiet -- . ':!deploy-version.txt'; then
     echo "Nothing on the site branch would change; nothing to publish."
     return 1
@@ -54,15 +62,16 @@ sb_commit() {
   # A stamp unique to this publish: after pushing, the live site must serve it, which proves
   # Cloudflare deployed this build (a failed Cloudflare build leaves the old site up silently).
   sb_stamp="$sb_src $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  printf '%s\n' "$sb_stamp" >"$sb_wt/deploy-version.txt"
-  git -C "$sb_wt" add deploy-version.txt
-  git -C "$sb_wt" commit -q -m "chore: $1 from $sb_branch $sb_src$sb_note"
+  printf '%s\n' "$sb_stamp" >"$sb_wt/deploy-version.txt" || sb_fail "Couldn't write the stamp."
+  git -C "$sb_wt" add deploy-version.txt || sb_fail "Couldn't stage the stamp."
+  git -C "$sb_wt" commit -q -m "chore: $1 from $sb_branch $sb_src$sb_note" ||
+    sb_fail "Couldn't commit to the site branch (is commit signing working?); nothing was published."
   echo "Committed to the local site branch: $(git -C "$sb_wt" log -1 --format='%h %s')"
 }
 
 # Pushes the branch and waits, up to 5 minutes, until <$1> (the live origin) serves this stamp.
 sb_push_wait() {
-  git -C "$sb_wt" push -u origin site
+  git -C "$sb_wt" push -u origin site || sb_fail "Couldn't push the site branch; nothing went live."
   echo "Pushed. Waiting for Cloudflare to deploy it to $1…"
   live=""
   for _ in $(seq 1 30); do

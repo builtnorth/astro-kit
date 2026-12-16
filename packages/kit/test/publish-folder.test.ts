@@ -196,4 +196,22 @@ describe("publish-folder.sh", () => {
     expect(git("rev-parse", "site")).toBe(after);
     expect(await leftovers()).toEqual([]);
   });
+
+  // A commit that fails (signing broken, a hook refusing) must stop the publish loudly: once it
+  // read as committed, the deploy pushed nothing, waited for a stamp that never came and exited 0.
+  it("stops with exit 1 and says so when the commit on the site branch fails", async () => {
+    await siteBranch(SITE);
+    const before = git("rev-parse", "site");
+    await writeFile(join(repo, ".git/hooks/pre-commit"), "#!/bin/sh\nexit 1\n");
+    await chmod(join(repo, ".git/hooks/pre-commit"), 0o755);
+    const r = run("embed", "build/embed");
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain(
+      "Couldn't commit to the site branch (is commit signing working?); nothing was published.",
+    );
+    expect(r.out).not.toContain("Committed to the local site branch");
+    expect(git("rev-parse", "site")).toBe(before);
+    expect(await leftovers()).toEqual([]);
+    expect(git("worktree", "list").split("\n")).toHaveLength(1);
+  });
 });
