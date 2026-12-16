@@ -501,6 +501,21 @@ then:
 Cloudflare Workers Builds deploys each new commit on `site` (production branch `site`, no build
 command).
 
+### Publishing a kept folder
+
+`bin/publish-folder.sh` publishes the folders `DEPLOY_KEEP` keeps: it puts one built folder on the
+`site` branch as a top-level folder, replacing that folder whole, leaves the rest of the site as it
+is, and rewrites `_headers` over everything the same way.
+
+```sh
+# sh scripts/release-embeds.sh [--push]   (on the Mac, once the folder is built)
+exec sh node_modules/@siratik/astro-kit/bin/publish-folder.sh embed build/embed "$@"
+```
+
+The site must already be on the branch (published by `deploy-site.sh`). With `--push` it pushes
+and waits for the live stamp as the deploy does; it never pings IndexNow. It checks the branch out
+inside the repo, so the container can rewrite the headers there: gitignore `.siratik-site.*/`.
+
 ## Layout
 
 | Folder                                                                                                                                          | What's there                                                             |
@@ -514,7 +529,7 @@ command).
 | `src/qa/`                                                                                                                                       | The shared Playwright QA suite and its config                            |
 | `src/content/`                                                                                                                                  | Shared collection fields                                                 |
 | `src/forms/`                                                                                                                                    | `Form.astro` (endpoint-agnostic shell)                                   |
-| `bin/`                                                                                                                                          | `deploy-site.sh` and `indexnow.sh`, run on the Mac                       |
+| `bin/`                                                                                                                                          | `deploy-site.sh`, `publish-folder.sh` and `indexnow.sh`, run on the Mac  |
 
 A feature's logic is a plain function with no Astro imports, so it's tested on its own; its route
 or build step is a thin layer over it.

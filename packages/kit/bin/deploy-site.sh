@@ -39,6 +39,8 @@ esac
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+# shellcheck source=lib/site-branch.sh
+. "$(dirname "$0")/lib/site-branch.sh"
 
 dist=${DEPLOY_DIST:-dist}
 build=${DEPLOY_BUILD:-docker compose run --rm --no-deps install pnpm -s build}
@@ -70,75 +72,32 @@ indexnow_key=$(sed -n 's/^indexnow_key=//p' "$dist/.siratik-deploy")
 has_headers=""
 [ ! -s "$dist/_headers" ] || has_headers=1
 
-src=$(git rev-parse --short HEAD)
-branch=$(git rev-parse --abbrev-ref HEAD)
-note=""
-[ -z "$(git status --porcelain)" ] || note=" (with uncommitted changes)"
-
-wt=$(mktemp -d)
 cleanup() {
-  git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  sb_close
   for f in $keep; do rm -rf "${dist:?}/$f"; done
 }
 trap cleanup EXIT
-
-if git show-ref --verify --quiet refs/heads/site; then
-  git worktree add -q "$wt" site
-elif git ls-remote --exit-code --heads origin site >/dev/null 2>&1; then
-  git fetch -q origin site
-  git worktree add -q -b site "$wt" origin/site
-else
-  git worktree add -q --orphan -b site "$wt"
-fi
+sb_open
 
 # Kept folders join the build first, so the headers can be written over everything.
 for f in $keep; do
-  [ -d "$wt/$f" ] || {
+  [ -d "$sb_wt/$f" ] || {
     echo "The site branch has no $f/ to keep (DEPLOY_KEEP); not publishing." >&2
     exit 1
   }
-  cp -R "$wt/$f" "$dist/$f"
+  cp -R "$sb_wt/$f" "$dist/$f"
 done
 if [ -n "$keep" ] && [ -n "$has_headers" ]; then
-  kit=$(cd "$(dirname "$0")/.." && pwd)
-  kit=${kit#"$root"/}
-  cli="$kit/dist/headers/cli.js"
-  [ -f "$root/$cli" ] || cli="$kit/src/headers/cli.ts"
-  node=${DEPLOY_NODE:-docker compose run --rm --no-deps install node}
-  sh -c "$node $cli $dist" >/dev/null || { echo "Couldn't rewrite _headers; not publishing." >&2; exit 1; }
+  sb_headers "$dist"
 fi
 
 # Replace everything with the new build.
-find "$wt" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-cp -R "$dist"/. "$wt"/
-git -C "$wt" add -A
-if git -C "$wt" diff --cached --quiet -- . ':!deploy-version.txt'; then
-  echo "The built site hasn't changed; nothing to publish."
-  exit 0
-fi
-# A stamp unique to this publish: after pushing, the live site must serve it, which proves
-# Cloudflare deployed this build (a failed Cloudflare build leaves the old site up silently).
-stamp="$src $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-printf '%s\n' "$stamp" > "$wt/deploy-version.txt"
-git -C "$wt" add deploy-version.txt
-git -C "$wt" commit -q -m "chore: publish site from $branch $src$note"
-echo "Committed to the local site branch: $(git -C "$wt" log -1 --format='%h %s')"
+find "$sb_wt" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+cp -R "$dist"/. "$sb_wt"/
+sb_commit "publish site" || exit 0
 
 if [ "${1:-}" = "--push" ]; then
-  git -C "$wt" push -u origin site
-  echo "Pushed. Waiting for Cloudflare to deploy it to ${site_url}…"
-  live=""
-  for _ in $(seq 1 30); do
-    live=$(curl -fsS "${site_url}/deploy-version.txt?$(date +%s)" 2>/dev/null || true)
-    [ "$live" = "$stamp" ] && break
-    sleep 10
-  done
-  if [ "$live" != "$stamp" ]; then
-    echo "Cloudflare hasn't deployed this build after 5 minutes; ${site_url} still serves: ${live:-no stamp}." >&2
-    echo "Check the Worker's build log in the Cloudflare dashboard. IndexNow not pinged." >&2
-    exit 1
-  fi
-  echo "Live on ${site_url}."
+  sb_push_wait "$site_url" || { echo "IndexNow not pinged." >&2; exit 1; }
 
   if [ -n "$has_headers" ]; then
     live_headers=$(curl -fsSI "${site_url}/?$(date +%s)" | tr -d '\r')
@@ -161,7 +120,7 @@ if [ "${1:-}" = "--push" ]; then
     echo "IndexNow not pinged (DEPLOY_INDEXNOW=0). To ping it:"
     echo "  sh $(dirname "$0")/indexnow.sh <site-branch-checkout> $site_url <key> <from> <to>"
   else
-    sh "$(dirname "$0")/indexnow.sh" "$wt" "$site_url" "$indexnow_key" ||
+    sh "$(dirname "$0")/indexnow.sh" "$sb_wt" "$site_url" "$indexnow_key" ||
       echo "IndexNow ping failed; the site is live anyway." >&2
   fi
 else

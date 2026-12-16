@@ -13,6 +13,9 @@ a minor update can be breaking and says so.
 - `Form` `captcha.theme`: `"light"`, `"dark"` or `"auto"` (the device's). A `data-theme` the site
   sets on the widget first wins.
 - `Head` `defaultImageAlt`: what the default link preview shows, in place of the site name.
+- `bin/publish-folder.sh <name> <source> [--push]`: publishes one built folder (the ones
+  `DEPLOY_KEEP` keeps) to the `site` branch beside the site, rewriting `_headers` over everything.
+  It shares its branch steps with `deploy-site.sh` (`bin/lib/site-branch.sh`).
 
 ## 0.2.1 (2026-12-16)
 

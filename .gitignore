@@ -6,6 +6,8 @@ node_modules/
 dist/
 .astro/
 .wrangler/
+# publish-folder.sh's checkout of the site branch, while it runs
+.siratik-site.*/
 
 # QA output (screenshots and reports, for a person to look at)
 qa-report/
