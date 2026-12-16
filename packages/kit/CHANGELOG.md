@@ -8,6 +8,8 @@ a minor update can be breaking and says so.
 
 ### Features
 
+- `headers.paths` `extend`: sources added to the site's CSP for one page or section only, beside
+  `csp`, which replaces it.
 - `redirects.ignore`: target paths left unchecked, for pages published outside the build. Chains,
   loops and the format are still checked.
 

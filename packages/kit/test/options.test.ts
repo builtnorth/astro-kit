@@ -74,6 +74,19 @@ describe("resolveOptions", () => {
     });
   });
 
+  // extend alone is the common case (one page's extra frame source); rejecting it, or letting
+  // the replace-only default-src rule apply to it, would block the feature.
+  it("accepts a headers section with only extend, with no default-src needed", () => {
+    const extend = { "frame-src": ["https://www.youtube-nocookie.com"] };
+    expect(resolveOptions({ site, headers: { paths: { "/watch/": { extend } } } }).headers).toEqual(
+      {
+        thirdParties: [],
+        sources: {},
+        paths: { "/watch/": { extend, headers: {} } },
+      },
+    );
+  });
+
   // An ignored typo ships a site without the feature it meant to set up, and a bad value
   // ends up in a header, robots.txt or the deploy, so both stop the build and say where.
   it("throws one error naming the key path for any unknown key or bad value", () => {
@@ -158,6 +171,22 @@ describe("resolveOptions", () => {
         "headers section not a path",
         { headers: { paths: { "/apps": { csp: { "default-src": ["'self'"] } } } } },
         /at headers\.paths/,
+      ],
+      [
+        "headers section with csp and extend",
+        {
+          headers: {
+            paths: {
+              "/x/": { csp: { "default-src": ["'self'"] }, extend: { "img-src": ["data:"] } },
+            },
+          },
+        },
+        /needs either csp or extend, not both[^]*at headers\.paths\["\/x\/"\]/,
+      ],
+      [
+        "headers section with neither csp nor extend",
+        { headers: { paths: { "/x/": { headers: { "X-Robots-Tag": "noindex" } } } } },
+        /needs either csp or extend, not both[^]*at headers\.paths\["\/x\/"\]/,
       ],
       [
         "headers section with no default-src",

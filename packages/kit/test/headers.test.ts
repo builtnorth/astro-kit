@@ -260,6 +260,45 @@ describe("headersFile with per-path sections", () => {
     expect(parse(cspLine(file)).get("script-src")).toEqual(["'self'", ALERT]);
   });
 
+  // An extend section is the site's policy plus a few sources (one page's video frame). If it
+  // dropped the site's base, third parties or own sources, those pages would break; if the
+  // extra sources reached /*, every page would allow them; and each block must hash only its
+  // own pages' scripts.
+  it("writes an extend section as the whole site policy plus its sources, for its pages only", () => {
+    const YT = "https://www.youtube-nocookie.com";
+    const options = {
+      thirdParties: ["calendly" as const],
+      sources: { "img-src": ["https://cdn.example"] },
+      paths: { "/watch/": { extend: { "frame-src": [YT], "img-src": ["https://i.ytimg.com"] } } },
+    };
+    const file = headersFile(SITE, options, { "/watch/": APP });
+    const [site = "", watch = ""] = file.split("\n/watch/*\n");
+    expect(watch.split("\n")).toEqual([
+      "  ! Content-Security-Policy",
+      `  Content-Security-Policy: ${contentSecurityPolicy(APP, {
+        thirdParties: ["calendly"],
+        sources: { "img-src": ["https://cdn.example", "https://i.ytimg.com"], "frame-src": [YT] },
+      })}`,
+      "",
+    ]);
+    const policy = parse(cspLine(watch));
+    expect(policy.get("frame-src")).toEqual(["https://calendly.com", YT]);
+    expect(policy.get("img-src")).toEqual([
+      "'self'",
+      "data:",
+      "blob:",
+      "https://cdn.example",
+      "https://i.ytimg.com",
+    ]);
+    expect(policy.get("script-src")).toEqual(["'self'", LOG]);
+    expect(policy.has("upgrade-insecure-requests")).toBe(true);
+
+    const sitePolicy = parse(cspLine(site));
+    expect(sitePolicy.get("frame-src")).toEqual(["https://calendly.com"]);
+    expect(sitePolicy.get("img-src")).not.toContain("https://i.ytimg.com");
+    expect(sitePolicy.get("script-src")).toEqual(["'self'", ALERT]);
+  });
+
   // Each of these would let a site's config write a broken or injected _headers file: a new
   // line starts a new rule, a CSP sent as a plain header skips every source check, and a
   // too-long CSP line is dropped by Cloudflare, leaving the section with no CSP at all.
@@ -294,6 +333,24 @@ describe("headersFile with per-path sections", () => {
       [
         "unknown CSP directive",
         section({ csp: { "report-uri": ["/r"] } }),
+        /astro-kit headers: unknown CSP directive/,
+      ],
+      // Both would leave it unclear which policy the pages get; neither would drop the site's
+      // CSP with nothing in its place.
+      [
+        "csp and extend",
+        section({ extend: { "img-src": ["https://x.example"] } }),
+        /astro-kit headers: paths\["\/apps\/"\] needs either csp or extend/,
+      ],
+      ["neither csp nor extend", section({ csp: undefined }), /needs either csp or extend/],
+      [
+        "bad extend source",
+        section({ csp: undefined, extend: { "script-src": ["'self'; script-src *"] } }),
+        /astro-kit headers: invalid CSP source/,
+      ],
+      [
+        "unknown extend directive",
+        section({ csp: undefined, extend: { "report-uri": ["/r"] } }),
         /astro-kit headers: unknown CSP directive/,
       ],
       [

@@ -82,9 +82,13 @@ export const THIRD_PARTIES = {
 export type ThirdParty = keyof typeof THIRD_PARTIES;
 
 /** A section with its own policy in place of the site's. */
+/** A section with its own CSP: `csp` replaces the site's, `extend` adds to it (one of the two). */
 export interface PathHeaders {
-  /** The section's whole CSP. Its own inline scripts' hashes are added to script-src. */
-  csp: Sources;
+  /** The section's whole CSP, in place of the site's: a sandboxed area. Its own inline scripts'
+   * hashes are added to script-src. */
+  csp?: Sources;
+  /** Sources added to the site's CSP for these pages only: one page's video frame. */
+  extend?: Sources;
   /** Other headers for the section ("X-Robots-Tag": "noindex"). One the site also sends is
    * replaced, not combined with the site's. */
   headers?: Record<string, string>;
@@ -215,14 +219,29 @@ function cspLine(csp: string, where: string): string {
   return line;
 }
 
+/** The site's extra sources with a section's added. */
+function merged(base: Sources = {}, extra: Sources): Sources {
+  const out: Sources = structuredClone(base);
+  for (const [d, list] of Object.entries(extra) as [Directive, string[]][])
+    out[d] = [...(out[d] ?? []), ...list];
+  return out;
+}
+
 /** A section's block, written after the site's so `! Name` can drop what it replaces. */
-function pathBlock(path: string, section: PathHeaders, html: string[]): string[] {
+function pathBlock(
+  path: string,
+  section: PathHeaders,
+  html: string[],
+  options: HeadersOptions,
+): string[] {
+  if (!section.csp === !section.extend)
+    throw new Error(`astro-kit headers: paths["${path}"] needs either csp or extend`);
   const extra = Object.entries(section.headers ?? {});
   for (const [name, value] of extra) {
     if (!HEADER_NAME.test(name) || !HEADER_VALUE.test(value))
       throw new Error(`astro-kit headers: invalid header "${name}" in paths["${path}"]`);
     if (name.toLowerCase() === "content-security-policy")
-      throw new Error(`astro-kit headers: set paths["${path}"].csp, not a CSP header`);
+      throw new Error(`astro-kit headers: set paths["${path}"].csp or .extend, not a CSP header`);
   }
   const replaced = SITE_HEADERS.filter(
     (h) =>
@@ -232,7 +251,15 @@ function pathBlock(path: string, section: PathHeaders, html: string[]): string[]
   return [
     `${path}*`,
     ...replaced.map((h) => `  ! ${h}`),
-    cspLine(pathPolicy(html, section.csp, path), `paths["${path}"]`),
+    cspLine(
+      section.csp
+        ? pathPolicy(html, section.csp, path)
+        : contentSecurityPolicy(html, {
+            ...options,
+            sources: merged(options.sources, section.extend!),
+          }),
+      `paths["${path}"]`,
+    ),
     ...extra.map(([name, value]) => `  ${name}: ${value}`),
     "",
   ];
@@ -261,7 +288,7 @@ export function headersFile(
     "  Cache-Control: public, max-age=31536000, immutable",
     "",
     ...Object.entries(options.paths ?? {}).flatMap(([path, section]) =>
-      pathBlock(path, section, pathHtml[path] ?? []),
+      pathBlock(path, section, pathHtml[path] ?? [], options),
     ),
   ].join("\n");
 }

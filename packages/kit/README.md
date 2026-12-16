@@ -129,7 +129,19 @@ headers: {
 }
 ```
 
-Its pages' inline scripts are hashed into its own `script-src`, not the site's. The section's
+A page or section that needs one more source than the rest of the site adds it with `extend`,
+rather than opening `sources` for every page:
+
+```ts
+headers: {
+  paths: {
+    // The site's whole policy, plus a video frame, on this page only.
+    "/tour/": { extend: { "frame-src": ["https://www.youtube-nocookie.com"] } },
+  },
+}
+```
+
+Each path takes `csp` (replace) or `extend` (add), not both. Its pages' inline scripts are hashed into its own `script-src`, not the site's. The section's
 `csp` must set `default-src`, since nothing from the site's policy applies. The block is
 written after the site's and drops the site's CSP (`! Content-Security-Policy`), and any other
 header it sets the site also sends, so Cloudflare doesn't combine the two. Pages added to a
