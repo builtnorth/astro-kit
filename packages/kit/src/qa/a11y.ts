@@ -4,7 +4,7 @@
  * everything to fix. Opt-in (`kitQa({ a11y: true })`); needs `@axe-core/playwright`.
  */
 import { expect, test, type Page } from "@playwright/test";
-import type { Pages } from "./pages.ts";
+import { PARTS, partOf, timeFor, type Pages } from "./pages.ts";
 
 export interface A11yOptions {
   /** Color schemes to check, for a site that follows the device's (default both). */
@@ -16,6 +16,22 @@ export interface A11yOptions {
 /** WCAG 2.2 AA, plus axe's best practices. */
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
+/** Whether a finding is inside another site's frame (a booking widget, a captcha), at any depth:
+ * the site can't fix what's in there. The frame element itself (its title) is the site's, and so
+ * is what's in a frame of its own, about:blank, srcdoc and data: ones included. `target` is axe's
+ * path to the element: the selector of each frame on the way, then the element's. */
+async function inForeignFrame(page: Page, target: readonly unknown[]): Promise<boolean> {
+  const own = new URL(page.url()).origin;
+  let frame = page.mainFrame();
+  for (const selector of target.slice(0, -1)) {
+    const next = await (await frame.$([selector].flat().join(" ")))?.contentFrame();
+    if (!next) return false;
+    if (/^https?:/.test(next.url()) && new URL(next.url()).origin !== own) return true;
+    frame = next;
+  }
+  return false;
+}
+
 /** axe's findings on the page, each with what it measured, so a failure says what to fix. */
 export async function axeViolations(page: Page): Promise<string[]> {
   const { default: AxeBuilder } = await import("@axe-core/playwright");
@@ -26,15 +42,21 @@ export async function axeViolations(page: Page): Promise<string[]> {
   });
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   await style.evaluate((el) => (el as Element).remove());
-  return results.violations.map(
-    (v) =>
-      `${v.id}: ${v.help} (${v.nodes
-        .map((n) => {
-          const why = [...n.any, ...n.all, ...n.none].map((c) => c.message).find(Boolean);
-          return why ? `${n.target.join(" ")} [${why}]` : n.target.join(" ");
-        })
-        .join(", ")})`,
-  );
+  for (const v of results.violations) {
+    const foreign = await Promise.all(v.nodes.map((n) => inForeignFrame(page, n.target)));
+    v.nodes = v.nodes.filter((_, i) => !foreign[i]);
+  }
+  return results.violations
+    .filter((v) => v.nodes.length)
+    .map(
+      (v) =>
+        `${v.id}: ${v.help} (${v.nodes
+          .map((n) => {
+            const why = [...n.any, ...n.all, ...n.none].map((c) => c.message).find(Boolean);
+            return why ? `${n.target.join(" ")} [${why}]` : n.target.join(" ");
+          })
+          .join(", ")})`,
+    );
 }
 
 export function a11yTests(pages: Pages, o: A11yOptions = {}): void {
@@ -42,17 +64,25 @@ export function a11yTests(pages: Pages, o: A11yOptions = {}): void {
     test.describe(() => {
       test.use({ colorScheme: scheme, reducedMotion: "reduce" });
 
-      test(`every page passes axe in ${scheme}`, async ({ page, request }) => {
-        const paths = (await pages(request)).filter(
-          (path) => !(o.skip ?? []).some((skip) => path.startsWith(skip)),
-        );
-        test.setTimeout(30_000 + paths.length * 8_000);
-        for (const path of paths) {
-          await page.goto(path, { waitUntil: "networkidle" });
-          await page.evaluate(() => document.fonts.ready);
-          expect.soft(await axeViolations(page), `${path} in ${scheme}`).toEqual([]);
-        }
-      });
+      for (let part = 0; part < PARTS; part++) {
+        test(`every page passes axe in ${scheme} (part ${part + 1} of ${PARTS})`, async ({
+          page,
+          request,
+        }) => {
+          const paths = partOf(
+            (await pages(request)).filter(
+              (path) => !(o.skip ?? []).some((skip) => path.startsWith(skip)),
+            ),
+            part,
+          );
+          test.setTimeout(timeFor(paths));
+          for (const path of paths) {
+            await page.goto(path, { waitUntil: "networkidle" });
+            await page.evaluate(() => document.fonts.ready);
+            expect.soft(await axeViolations(page), `${path} in ${scheme}`).toEqual([]);
+          }
+        });
+      }
     });
   }
 }

@@ -3,16 +3,18 @@
  * Which endpoint or captcha the site chose is not the kit's concern. Nothing is submitted.
  */
 import { expect, test } from "@playwright/test";
-import type { Pages } from "./pages.ts";
+import { timeFor, type Pages } from "./pages.ts";
 
 export function formTests(pages: Pages, o: { origin: string }): void {
   test("every kit form posts, and hides its honeypot", async ({ page, request }, testInfo) => {
+    const paths = await pages(request);
+    test.setTimeout(timeFor(paths));
     // Do not hit live form endpoints from QA.
     await page.route(/\/submit\/?$/, (route) => route.abort());
     await page.route("https://api.web3forms.com/**", (route) => route.abort());
 
     let forms = 0;
-    for (const path of await pages(request)) {
+    for (const path of paths) {
       await page.goto(path);
       for (const form of await page.locator("form[data-kit-form]").all()) {
         forms++;

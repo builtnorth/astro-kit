@@ -81,3 +81,12 @@ export function crawler(o: { origin: string; noindex: readonly string[] }) {
 }
 
 export type Pages = ReturnType<typeof crawler>;
+
+/** Time for a test that opens every page, in milliseconds: it grows with the site. */
+export const timeFor = (paths: string[]): number => 30_000 + paths.length * 8_000;
+
+/** The slow checks run as this many tests, each with its share of the pages, so Playwright's
+ * workers do them at the same time. Every page is in exactly one part. */
+export const PARTS = 4;
+export const partOf = (paths: string[], part: number): string[] =>
+  paths.filter((_, i) => i % PARTS === part);

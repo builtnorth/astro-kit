@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { BASE_URL } from "./config.ts";
-import type { Pages } from "./pages.ts";
+import { PARTS, partOf, timeFor, type Pages } from "./pages.ts";
 
 const nonceOf = (csp: string | undefined): string | undefined =>
   /(?:^|;\s*)script-src 'nonce-([^']+)'/.exec(csp ?? "")?.[1];
@@ -68,16 +68,22 @@ export function securityTests(pages: Pages, o: { origin: string }): void {
     }
   });
 
-  test("no page triggers a CSP violation", async ({ page, request }, testInfo) => {
-    test.setTimeout(120_000);
-    const violations = await watchCsp(page);
-    for (const path of await pages(request)) {
-      await page.goto(path, { waitUntil: "load" });
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await page.waitForLoadState("networkidle");
-      expect.soft(await violations(), `${path} at ${testInfo.project.name}`).toEqual([]);
-    }
-  });
+  for (let part = 0; part < PARTS; part++) {
+    test(`no page triggers a CSP violation (part ${part + 1} of ${PARTS})`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      const paths = partOf(await pages(request), part);
+      test.setTimeout(timeFor(paths));
+      const violations = await watchCsp(page);
+      for (const path of paths) {
+        await page.goto(path, { waitUntil: "load" });
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await page.waitForLoadState("networkidle");
+        expect.soft(await violations(), `${path} at ${testInfo.project.name}`).toEqual([]);
+      }
+    });
+  }
 
   // Captcha loads only once a form is near the screen or in use, so a plain page load misses
   // anything its script, frames or styles need from the policy.
@@ -85,12 +91,13 @@ export function securityTests(pages: Pages, o: { origin: string }): void {
     page,
     request,
   }, testInfo) => {
-    test.setTimeout(120_000);
+    const paths = await pages(request);
+    test.setTimeout(timeFor(paths));
     await page.route("https://api.web3forms.com/**", (route) => route.abort());
     await page.route(/\/submit\/?$/, (route) => route.abort());
     const violations = await watchCsp(page);
     let formPages = 0;
-    for (const path of await pages(request)) {
+    for (const path of paths) {
       await page.goto(path, { waitUntil: "load" });
       const form = page.locator("form[data-kit-form][data-captcha]").first();
       if (!(await form.count())) {
