@@ -1,6 +1,6 @@
 {
   "name": "@siratik/astro-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "An Astro integration for static sites on Cloudflare: strict security headers, SEO head tags and JSON-LD, robots.txt, sitemap, IndexNow, llms.txt and Markdown versions, each turned on or off per site.",
   "license": "MIT",
   "author": "Built North",
