@@ -70,7 +70,7 @@ const captchaScript =
   ))}
   <slot />
   <div class="kit-form-honeypot" aria-hidden="true">
-    <label for={honeypotId}>Leave this unticked</label>
+    <label for={honeypotId}>Leave this unchecked</label>
     <input id={honeypotId} name={honeypot} type="checkbox" tabindex="-1" autocomplete="off" />
   </div>
   {captcha?.type === "hcaptcha" && <div class="h-captcha" data-sitekey={captcha.siteKey}></div>}
