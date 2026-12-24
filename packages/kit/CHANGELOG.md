@@ -4,6 +4,26 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
+## 0.3.0 (2026-12-24)
+
+### Features
+
+- `site.titleMaxLength`: leaves the site name off a page title that would be longer than this with
+  it. Without it, every title gets the name, as before.
+- `Head` `organization`: fields added to the organisation's JSON-LD, or put in place of the kit's.
+
+### Fixes
+
+- A title counts as having the site name only when the name stands as whole words: "Example
+  Cooking" doesn't name "Example Co".
+- `deploy-site.sh` and `publish-folder.sh` stop with an error when their commit or push fails,
+  rather than reporting the last commit as published.
+- The `Form` honeypot's label says "unchecked".
+- QA: the CSP and form checks' time limits grow with the number of pages (a site of about 90 ran
+  out), the CSP and axe checks run in four parts at the same time, and
+  axe leaves out findings inside another site's frame, which the site can't fix. The frame's own
+  title and markup are still checked.
+
 ## 0.2.2 (2026-12-16)
 
 ### Features
