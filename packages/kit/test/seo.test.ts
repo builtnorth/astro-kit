@@ -102,6 +102,18 @@ describe("createSeo", () => {
     expect(about(full.length - 1)).toBe("About");
   });
 
+  // A page's own choice beats the site's limit, but never repeats a name already in the title.
+  it("lets a page add or leave off the site name whatever its length", () => {
+    const limited = createSeo({ ...site, titleMaxLength: 10 });
+    expect(limited.pageTitle("About", true)).toBe("About | Example Co");
+    expect(limited.pageTitle("About", undefined)).toBe("About");
+    expect(limited.pageTitle("Why Example Co", true)).toBe("Why Example Co");
+    for (const seo of [createSeo(site), createSeo({ ...site, titleMaxLength: 60 })]) {
+      expect(seo.pageTitle("About", false)).toBe("About");
+      expect(seo.pageTitle("About", undefined)).toBe("About | Example Co");
+    }
+  });
+
   // Empty or made-up values (an email of undefined, a price on a quoted service) end up in
   // search results as facts about the business.
   it("leaves out what the site didn't give and fills the documented defaults", () => {

@@ -374,6 +374,7 @@ import share from "../assets/share.png";
 | Prop                   | Notes                                                                                                                                          |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `title`, `description` | The title gets " \| site name" unless it already has it, or would pass `site.titleMaxLength`                                                   |
+| `titleWithName`        | `true`: the title always gets the site name; `false`: never. Left out, `site.titleMaxLength` decides                                           |
 | `path`                 | The canonical path, with a trailing slash                                                                                                      |
 | `logo`, `defaultImage` | The organisation's logo, and the link preview when a page has none                                                                             |
 | `organization`         | Fields added to the organisation's JSON-LD, or put in place of the kit's: an address with no street, a logo at a fixed address                 |

@@ -4,6 +4,14 @@ All notable changes. Versions follow [semver](https://semver.org): a site can ta
 or patch update without changes; a major update says what to change. While the version is 0.x,
 a minor update can be breaking and says so.
 
+## Unreleased
+
+### Features
+
+- `Head` `titleWithName`: decides for one page whether its title ends with the site name. `true`
+  adds it whatever the length, `false` leaves it off. Without it, `site.titleMaxLength` decides, as
+  before.
+
 ## 0.3.0 (2026-12-24)
 
 ### Features

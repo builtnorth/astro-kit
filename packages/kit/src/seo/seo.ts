@@ -103,10 +103,12 @@ export function createSeo(site: SeoSite) {
     abs,
 
     /** A title ends with the site name, so search results show it the same way, unless it
-     * already has it or would pass `titleMaxLength`. */
-    pageTitle(title: string): string {
+     * already has it or would pass `titleMaxLength`. `withName` decides for one page: true adds
+     * the name whatever the length, false never does. A title never gets the name twice. */
+    pageTitle(title: string, withName?: boolean): string {
       const full = `${title} | ${site.name}`;
-      return named.test(title) || full.length > (site.titleMaxLength ?? Infinity) ? title : full;
+      const add = withName ?? full.length <= (site.titleMaxLength ?? Infinity);
+      return add && !named.test(title) ? full : title;
     },
 
     /** The organisation, with its logo and, for a business, its address, hours and the rest.

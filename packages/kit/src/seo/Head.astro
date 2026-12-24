@@ -19,6 +19,9 @@ import { ldJson, seo, speculationRules, type Crumb, type Json } from "./index.ts
 
 interface Props {
   title: string;
+  /** Whether this page's title ends with the site name: true always, false never. Left out, it
+   * does unless that would pass `site.titleMaxLength`. */
+  titleWithName?: boolean;
   description: string;
   /** Path of the canonical URL, with a trailing slash: "/about/". */
   path: string;
@@ -60,6 +63,7 @@ interface Props {
 
 const {
   title,
+  titleWithName,
   description,
   path,
   logo,
@@ -80,7 +84,7 @@ const {
   speculation,
 } = Astro.props;
 
-const pageTitle = seo.pageTitle(title);
+const pageTitle = seo.pageTitle(title, titleWithName);
 const canonical = seo.abs(path);
 const locale = config.site.language.replace("-", "_");
 
