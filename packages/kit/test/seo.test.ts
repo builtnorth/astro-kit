@@ -66,6 +66,42 @@ describe("createSeo", () => {
     }
   });
 
+  // The name counts as whole words. Matching any substring leaves pages with no site name in
+  // search results; missing a real mention repeats the name in the title.
+  it("adds the site name to a title unless the title already names the site", () => {
+    const titled = (name: string, title: string) => createSeo({ ...site, name }).pageTitle(title);
+
+    for (const [name, title] of [
+      ["Brand Standard", "Brand Standards Explained"],
+      ["Brand Standard", "Rebrand Standard"],
+      // Regex characters in the name are literal: "." isn't any character.
+      ["A.B (Co)", "AxB (Co) News"],
+      // An accented letter continues the word, though \b would end it there.
+      ["Caf", "Café Guide"],
+      ["Example Co", `A long title ${"x".repeat(200)}`],
+    ] as const)
+      expect(titled(name, title)).toBe(`${title} | ${name}`);
+
+    for (const [name, title] of [
+      ["Brand Standard", "Brand Standard vs. a Freelancer"],
+      ["Brand Standard", "About Brand Standard: Our Studio"],
+      ["Brand Standard", "“Great” | Brand Standard Review"],
+      ["A.B (Co)", "About A.B (Co)"],
+      ["C++", "C++ Guide"],
+      ["Élan Café", "Chez Élan Café: Menu"],
+    ] as const)
+      expect(titled(name, title)).toBe(title);
+  });
+
+  // Search results cut long titles, so the name is dropped before the page's own words are.
+  it("leaves the site name off only when the full title passes titleMaxLength", () => {
+    const full = "About | Example Co";
+    const about = (titleMaxLength: number) =>
+      createSeo({ ...site, titleMaxLength }).pageTitle("About");
+    expect(about(full.length)).toBe(full);
+    expect(about(full.length - 1)).toBe("About");
+  });
+
   // Empty or made-up values (an email of undefined, a price on a quoted service) end up in
   // search results as facts about the business.
   it("leaves out what the site didn't give and fills the documented defaults", () => {
@@ -107,6 +143,9 @@ describe("createSeo", () => {
       sameAs: ["https://social.example/example"],
       telephone: "+1-555-0100",
     });
+    // A site can put its logo at a fixed address in place of the built one.
+    const fixed = { logo: "https://example.com/fixed.png", image: "https://example.com/card.png" };
+    expect(full.organizationLd({ logo: LOGO, extra: fixed })).toMatchObject(fixed);
     expect(full.webPageLd({ path: "/", title: "Home", description: "Home" }).inLanguage).toBe(
       "fr-CA",
     );

@@ -69,16 +69,17 @@ Each feature is `true` (its defaults), `false` (off) or its options.
 
 ### site
 
-| Key                | Default   | Notes                                                        |
-| ------------------ | --------- | ------------------------------------------------------------ |
-| `name`             | needed    | Ends every page title: "About \| Example"                    |
-| `url`              | needed    | The live origin, no path or trailing slash. Never a dev host |
-| `description`      | needed    | The organisation's description, and llms.txt's summary       |
-| `email`            | none      | On the organisation's JSON-LD and in llms.txt                |
-| `social`           | `[]`      | `{ label?, href }`: the organisation's sameAs                |
-| `language`         | `"en-US"` | inLanguage and og:locale                                     |
-| `organizationType` | see notes | `"LocalBusiness"` with `business`, else `"Organization"`     |
-| `business`         | none      | A local business's address, hours and the rest (below)       |
+| Key                | Default   | Notes                                                              |
+| ------------------ | --------- | ------------------------------------------------------------------ |
+| `name`             | needed    | Ends every page title: "About \| Example"                          |
+| `url`              | needed    | The live origin, no path or trailing slash. Never a dev host       |
+| `description`      | needed    | The organisation's description, and llms.txt's summary             |
+| `email`            | none      | On the organisation's JSON-LD and in llms.txt                      |
+| `social`           | `[]`      | `{ label?, href }`: the organisation's sameAs                      |
+| `language`         | `"en-US"` | inLanguage and og:locale                                           |
+| `titleMaxLength`   | none      | Leaves the name off a title that would be longer than this with it |
+| `organizationType` | see notes | `"LocalBusiness"` with `business`, else `"Organization"`           |
+| `business`         | none      | A local business's address, hours and the rest (below)             |
 
 For a business customers visit, or one that serves an area, `business` adds what Google shows for
 local results to the organisation's JSON-LD. Set `organizationType` to the closest LocalBusiness
@@ -372,9 +373,10 @@ import share from "../assets/share.png";
 
 | Prop                   | Notes                                                                                                                                          |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`, `description` | The title gets " \| site name" unless it already has it                                                                                        |
+| `title`, `description` | The title gets " \| site name" unless it already has it, or would pass `site.titleMaxLength`                                                   |
 | `path`                 | The canonical path, with a trailing slash                                                                                                      |
 | `logo`, `defaultImage` | The organisation's logo, and the link preview when a page has none                                                                             |
+| `organization`         | Fields added to the organisation's JSON-LD, or put in place of the kit's: an address with no street, a logo at a fixed address                 |
 | `defaultImageAlt`      | What the default preview shows; default the site name                                                                                          |
 | `image`, `imageAlt`    | The page's own link preview, cropped to 1200x630                                                                                               |
 | `ogType`               | `"website"` or `"article"`                                                                                                                     |

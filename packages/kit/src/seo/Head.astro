@@ -24,6 +24,9 @@ interface Props {
   path: string;
   /** The organisation's logo, for its JSON-LD. */
   logo: ImageMetadata;
+  /** Fields added to the organisation's JSON-LD, or put in place of the kit's: an address with no
+   * street, areas served by type, a logo at a fixed address. */
+  organization?: Json;
   /** Link preview image when the page has none of its own. */
   defaultImage: ImageMetadata;
   /** What the default image shows (og:image:alt). Default the site name. */
@@ -60,6 +63,7 @@ const {
   description,
   path,
   logo,
+  organization,
   defaultImage,
   defaultImageAlt,
   image,
@@ -112,6 +116,7 @@ const graph = [
       width: Number(logoImage.attributes.width ?? logo.width),
       height: Number(logoImage.attributes.height ?? logo.height),
     },
+    extra: organization,
   }),
   seo.websiteLd(),
   seo.webPageLd({ path, title: pageTitle, description }),

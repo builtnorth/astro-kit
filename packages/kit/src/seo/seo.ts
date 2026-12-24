@@ -17,6 +17,8 @@ export interface SeoSite {
   social?: readonly { href: string }[];
   /** BCP 47 language tag for inLanguage. Default "en-US". */
   language?: string;
+  /** The longest title the site name is still added to. Default: added to every title. */
+  titleMaxLength?: number;
   /** The organisation's schema.org type. Default "Organization". */
   organizationType?: string;
   /** LocalBusiness details, added to the organisation. */
@@ -84,6 +86,8 @@ export function createSeo(site: SeoSite) {
   const language = site.language ?? "en-US";
   const orgId = `${origin}/#organization`;
   const websiteId = `${origin}/#website`;
+  // The name as whole words: "Example Cooking" doesn't name "Example Co".
+  const named = new RegExp(`(?<![\\p{L}\\p{N}])${RegExp.escape(site.name)}(?![\\p{L}\\p{N}])`, "u");
 
   /** Absolute URL on the live domain. Throws for anything that would leave it ("//x", a full URL). */
   const abs = (path: string): string => {
@@ -98,9 +102,12 @@ export function createSeo(site: SeoSite) {
     websiteId,
     abs,
 
-    /** Every title ends with the site name, so search results show it the same way. */
-    pageTitle: (title: string): string =>
-      title.includes(site.name) ? title : `${title} | ${site.name}`,
+    /** A title ends with the site name, so search results show it the same way, unless it
+     * already has it or would pass `titleMaxLength`. */
+    pageTitle(title: string): string {
+      const full = `${title} | ${site.name}`;
+      return named.test(title) || full.length > (site.titleMaxLength ?? Infinity) ? title : full;
+    },
 
     /** The organisation, with its logo and, for a business, its address, hours and the rest.
      * `extra` adds or overrides fields. */

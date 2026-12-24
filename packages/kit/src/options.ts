@@ -66,6 +66,9 @@ const site = z
     social: z.array(z.strictObject({ label: z.string().optional(), href: z.url() })).default([]),
     /** BCP 47 tag for inLanguage and og:locale. */
     language: z.string().default("en-US"),
+    /** Leave the site name off a page title that would be longer than this with it (search
+     * results cut titles at about 60 characters). Default: every title gets the name. */
+    titleMaxLength: z.number().int().positive().optional(),
     /** The schema.org type of the organisation. Default "LocalBusiness" with `business`, else
      * "Organization". Prefer the closest LocalBusiness subtype: "Plumber", "Restaurant"... */
     organizationType: z.string().optional(),

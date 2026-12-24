@@ -87,6 +87,10 @@ describe("resolveOptions", () => {
     );
   });
 
+  it("keeps titleMaxLength for the page titles", () => {
+    expect(resolveOptions({ site: { ...site, titleMaxLength: 60 } }).site.titleMaxLength).toBe(60);
+  });
+
   // An ignored typo ships a site without the feature it meant to set up, and a bad value
   // ends up in a header, robots.txt or the deploy, so both stop the build and say where.
   it("throws one error naming the key path for any unknown key or bad value", () => {
@@ -106,6 +110,13 @@ describe("resolveOptions", () => {
         /at site\.url/,
       ],
       ["url not http(s)", { site: { ...site, url: "ftp://example.com" } }, /at site\.url/],
+      ["title length 0", { site: { ...site, titleMaxLength: 0 } }, /at site\.titleMaxLength/],
+      ["title length 60.5", { site: { ...site, titleMaxLength: 60.5 } }, /at site\.titleMaxLength/],
+      [
+        "title length as text",
+        { site: { ...site, titleMaxLength: "60" } },
+        /at site\.titleMaxLength/,
+      ],
       [
         "social href not a URL",
         { site: { ...site, social: [{ href: "nope" }] } },
